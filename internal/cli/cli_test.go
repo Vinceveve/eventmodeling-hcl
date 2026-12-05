@@ -95,6 +95,34 @@ func TestParseCommand_RecognizesServeInvocation(t *testing.T) {
 	}
 }
 
+func TestParseCommand_RecognizesMCPInvocation(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		profile app.Profile
+	}{
+		{"default profile", []string{"mcp", "model.em.hcl"}, app.Valid},
+		{"profile before path", []string{"mcp", "--profile", "strict", "model.em.hcl"}, app.Strict},
+		{"profile after path", []string{"mcp", "model.em.hcl", "--profile", "workshop"}, app.Workshop},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			command, err := parseCommand("emhcl", test.args)
+			if err != nil {
+				t.Fatalf("parseCommand(%q): %v", test.args, err)
+			}
+			if command.kind != mcpCommand || command.path != "model.em.hcl" || command.profile != test.profile {
+				t.Errorf("command = %+v", command)
+			}
+		})
+	}
+	for _, args := range [][]string{{"mcp"}, {"mcp", "a.em.hcl", "b.em.hcl"}, {"mcp", "--profile", "loose", "a.em.hcl"}, {"mcp", "model.json"}} {
+		if _, err := parseCommand("emhcl", args); err == nil {
+			t.Errorf("parseCommand(%q) accepted", args)
+		}
+	}
+}
+
 func TestParseCommand_RejectsServePortsOutsideTheTCPRange(t *testing.T) {
 	for _, port := range []string{"-1", "65536"} {
 		_, err := parseCommand("emhcl", []string{"serve", "--port", port, "model.em.hcl"})

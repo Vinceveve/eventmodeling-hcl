@@ -2,24 +2,28 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/app"
 	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/compare"
+	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/mcpserver"
 	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/serve"
 	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/syntax"
 	"github.com/event-modeling-hcl/eventmodeling-hcl/internal/version"
 )
 
 func usageMessage(name string) string {
-	return "usage: " + name + " <validate [--profile workshop|valid|strict] [--format text|json] | diagram [--title <text>] | serve | export> <model.em.hcl | folder> | diff [--format text|json] <base> <head> | fmt [-w | --check] <model.em.hcl | folder> | migrate [-w] <model.em.hcl | folder> | import <model.json> | version [--format text|json] [diagram/export/import: -o <file>] [serve: --addr <host> --port <n> --profile <p>]"
+	return "usage: " + name + " <validate [--profile workshop|valid|strict] [--format text|json] | diagram [--title <text>] | serve | export> <model.em.hcl | folder> | diff [--format text|json] <base> <head> | fmt [-w | --check] <model.em.hcl | folder> | migrate [-w] <model.em.hcl | folder> | mcp [--profile workshop|valid|strict] <model.em.hcl | folder> | import <model.json> | version [--format text|json] [diagram/export/import: -o <file>] [serve: --addr <host> --port <n> --profile <p>]"
 }
 
 // defaultServeAddr and defaultServePort are serve's defaults when a
@@ -45,6 +49,7 @@ const (
 	versionCommand
 	migrateCommand
 	diffCommand
+	mcpCommand
 )
 
 // outputFormat selects how validate, diff, and version encode their result:
@@ -116,6 +121,9 @@ func Run(name, toolVersion string, args []string, stdout, stderr io.Writer) int 
 	}
 	if command.kind == diffCommand {
 		return diffModels(command, stdout, stderr)
+	}
+	if command.kind == mcpCommand {
+		return serveMCP(command, toolVersion, stderr)
 	}
 	return validateModel(command, stdout, stderr)
 }
@@ -190,6 +198,9 @@ func parseCommand(name string, args []string) (cliCommand, error) {
 	}
 	if len(args) >= 1 && args[0] == "serve" {
 		return serveCLICommand(args[1:], usage)
+	}
+	if len(args) >= 1 && args[0] == "mcp" {
+		return mcpCLICommand(args[1:], usage)
 	}
 	return cliCommand{}, errors.New(usage)
 }
@@ -427,6 +438,39 @@ func overwritesFolderMember(folder, output string) bool {
 	return false
 }
 
+// mcpCLICommand parses the arguments following "mcp": exactly one model path
+// and an optional --profile, in any order.
+func mcpCLICommand(args []string, usage string) (cliCommand, error) {
+	path := ""
+	profile := app.Valid
+	for index := 0; index < len(args); index++ {
+		switch args[index] {
+		case "--profile":
+			if index+1 >= len(args) {
+				return cliCommand{}, errors.New(usage)
+			}
+			parsedProfile, ok := app.ParseProfile(args[index+1])
+			if !ok {
+				return cliCommand{}, errors.New("profile must be workshop, valid, or strict")
+			}
+			profile = parsedProfile
+			index++
+		default:
+			if path != "" {
+				return cliCommand{}, errors.New(usage)
+			}
+			path = args[index]
+		}
+	}
+	if path == "" {
+		return cliCommand{}, errors.New(usage)
+	}
+	if !isModelPath(path) {
+		return cliCommand{}, errors.New(modelPathError)
+	}
+	return cliCommand{kind: mcpCommand, path: path, profile: profile}, nil
+}
+
 // serveCLICommand parses the arguments following "serve": exactly one
 // model path, plus any of --addr, --port, and --profile in any order.
 func serveCLICommand(args []string, usage string) (cliCommand, error) {
@@ -581,6 +625,19 @@ func migrateModel(command cliCommand, stdout, stderr io.Writer) int {
 func serveFile(command cliCommand, stderr io.Writer) int {
 	if err := serve.Start(command.path, command.addr, command.port, command.profile); err != nil {
 		fmt.Fprintf(stderr, "failed to serve %s: %v\n", command.path, err)
+		return 1
+	}
+	return 0
+}
+
+// serveMCP runs the read-only MCP server for command.path over standard
+// input and output until the client disconnects or the process gets an
+// interrupt. Standard output carries the protocol, so errors go to stderr.
+func serveMCP(command cliCommand, toolVersion string, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := mcpserver.Run(ctx, command.path, command.profile, toolVersion); err != nil && ctx.Err() == nil {
+		fmt.Fprintf(stderr, "mcp server for %s stopped: %v\n", command.path, err)
 		return 1
 	}
 	return 0
@@ -769,13 +826,5 @@ func mapSlice[T, U any](items []T, transform func(T) U) []U {
 // which app.Diagnostic only ever leaves unset when the underlying
 // hcl.Diagnostic had no Subject.
 func formatDiagnostic(diagnostic app.Diagnostic) string {
-	label := strings.TrimSpace(diagnostic.Severity + " " + diagnostic.Code)
-	message := fmt.Sprintf("%s: %s", label, diagnostic.Summary)
-	if diagnostic.Detail != "" {
-		message += ": " + diagnostic.Detail
-	}
-	if diagnostic.Filename == "" {
-		return fmt.Sprintf("%s\n", message)
-	}
-	return fmt.Sprintf("%s:%d:%d: %s\n", diagnostic.Filename, diagnostic.Line, diagnostic.Column, message)
+	return diagnostic.String() + "\n"
 }
