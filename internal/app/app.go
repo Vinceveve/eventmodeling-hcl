@@ -345,6 +345,21 @@ func ValidatePath(path string, profile Profile) Diagnostics {
 	return ValidateFiles(path, files, profile)
 }
 
+// String renders the diagnostic as one line without a line break:
+// "file:line:column: Severity EMxxx: Summary: Detail". A diagnostic without a
+// source location omits the "file:line:column: " prefix.
+func (d Diagnostic) String() string {
+	label := strings.TrimSpace(d.Severity + " " + d.Code)
+	message := fmt.Sprintf("%s: %s", label, d.Summary)
+	if d.Detail != "" {
+		message += ": " + d.Detail
+	}
+	if d.Filename == "" {
+		return message
+	}
+	return fmt.Sprintf("%s:%d:%d: %s", d.Filename, d.Line, d.Column, message)
+}
+
 // Diagnostics is an ordered collection of application diagnostics.
 type Diagnostics []Diagnostic
 
