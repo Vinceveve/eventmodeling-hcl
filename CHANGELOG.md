@@ -6,6 +6,14 @@ and typed IR. The authoritative Event Modeling HCL language history is in the
 
 ## [Unreleased]
 
+### Added
+
+- `emhcl mcp <model.em.hcl | folder>` serves a model to coding agents over the Model
+  Context Protocol (stdio, read-only). Seven tools return only what an agent needs:
+  `em_index`, `em_slice`, `em_scenarios`, `em_event`, `em_impact`, `em_chapter`,
+  `em_search`. Field types are resolved, IDs are block names, and the model is parsed
+  again when a member file changes. A core error is returned with its `file:line:column`.
+
 ## [v0.19.0] - 2026-12-05
 
 ### Added

@@ -286,8 +286,8 @@ error gives the location of the first declaration as `file:line:column`.
 
 ### Commands
 
-The `validate`, `diagram`, `serve`, `export`, `migrate`, `fmt`, and `diff`
-commands accept a file or a folder. Each diagnostic gives the member file that
+The `validate`, `diagram`, `serve`, `mcp`, `export`, `migrate`, `fmt`, and
+`diff` commands accept a file or a folder. Each diagnostic gives the member file that
 it points to. The `serve` command reloads the page when you add, remove,
 rename, or edit a member file. If no member file is left, the page shows error
 EM001 until a member file returns. The `fmt` command formats each member file
@@ -367,6 +367,49 @@ and writes nothing, when the input does not parse, already has a `board`, has
 a typeless field that v0.4.0 could not resolve to exactly one field type, or
 breaks the v0.4.0 translation rules. The derived titles that it writes are
 ordinary titles; delete the ones that you do not want.
+
+## MCP server
+
+`emhcl mcp` serves one model to coding agents over the
+[Model Context Protocol](https://modelcontextprotocol.io), on standard input
+and output. An agent that implements one slice asks for that slice, with its
+field types and references resolved, instead of reading the whole model.
+
+```bash
+emhcl mcp model/                      # a folder model
+emhcl mcp --profile strict app.em.hcl # count diagnostics of another profile
+```
+
+Register it in Claude Code from the project folder:
+
+```bash
+claude mcp add emhcl -- emhcl mcp model/
+```
+
+The server is read-only. Before each call it compares the modification time
+and size of the model files with the last load, and parses the model again
+when a member file was added, removed, or edited. A model with a core error
+(a syntax error, a dangling reference, ...) has no answer: each tool returns
+the errors, one per line, as `file:line:column: Error EMxxx: ...`. Warnings
+and judgment signals do not block the model; `em_index` reports their number
+as `diagnostics_count`.
+
+Answers are compact JSON. IDs are block names: `state_change.<id>`,
+`state_view.<id>`, `automation.<id>`, `event.<context>.<id>`,
+`field_type.<context>.<id>`, `aggregate.<context>.<id>`,
+`bounded_context.<id>`, `chapter.<id>`, `actor.<id>`, and, inside a workflow,
+`<kind>.<workflow>.<id>` (for example `command.borrow_book.borrow_book` or
+`scenario.borrow_book.lent_book_is_refused`).
+
+| Tool | Input | Answer |
+| --- | --- | --- |
+| `em_index` | `context?`, `chapter?`, `kind?` | The slices in board order with `id`, `kind`, `title`, `bounded_context`, `chapter`, and `diagnostics_count`. |
+| `em_slice` | `id`, `include?` (`description`, `fields`, `scenarios`, `screens`, `field_sources`) | One block. Field types are resolved to `type`, `cardinality`, and `example`. A slice lists its elements and the events of its flow; the default include is `fields`, `screens`, `field_sources`, without descriptions or scenarios. Any other block ID returns that block. |
+| `em_scenarios` | `slice` | The Given/When/Then steps of the slice, with `examples` and the `error` of a rejection. |
+| `em_event` | `id` | The event fields, the slices that emit it, and the slices that read it. |
+| `em_impact` | `event` or `field` | The slices, scenarios, screens, and field sources that a change touches. `field` is a `field_type.<context>.<id>` or one field of a block, `<block id>.<field path>`. |
+| `em_chapter` | `id` | The slices of the chapter in board order. |
+| `em_search` | `text` | Up to 20 IDs whose title or description contains the text, ignoring case. |
 
 ## Import and export JSON
 
@@ -797,7 +840,9 @@ constructs a typed IR only from a validator-issued `ValidatedDocument`. The
 tool does not support event groups, include or import blocks, subfolders as
 part of a model, or editor integration. JSON conversion is a warned
 projection, not canvas persistence; the Context Map view is an experimental
-rendering heuristic.
+rendering heuristic. The MCP server (`emhcl mcp`) only reads a model: it
+never writes a member file, and its answers are query results for agents, not
+a format conversion or an interchange document.
 
 ## License
 
