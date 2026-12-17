@@ -16,7 +16,7 @@
   const SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0 1.5 2.6v4.7c0 4 2.7 7 6.5 8.7 3.8-1.7 6.5-4.7 6.5-8.7V2.6z"/></svg>';
   const CW = [0, 0, 34, 158], ROWH = [0, 0, 34, 82], TILE = [0, 0, {w:28, h:26}, {w:150, h:70}];
   const STATUSES = ["done", "in_progress", "planned"];
-  let host, sc, sheet, tip, info, built = false, LY = null;
+  let host, sc, sheet, tip, info, frame, built = false, LY = null;
   let D = null;   // derived data
   const S = {st:2, l:"actor", f:"", actor:"", iso:false, sel:null, selCh:null, preset:-1};
 
@@ -86,6 +86,7 @@
   const chQ = ch => ch.slices.reduce((a, id) => a + D.info[id].questions.length, 0);
   const chS = ch => ch.slices.filter(id => secOn(D.info[id])).length;
   const hue = s => E.statusVar(s || "created");
+  function chStat(ch){ const n = counts(ch); return ch.slices.length + " slices · " + n.done + " done · " + n.in_progress + " in progress · " + n.planned + " planned"; }
   function pbar(ch){
     const n = counts(ch), t = Math.max(1, ch.slices.length);
     return '<div class="tl-pb" aria-hidden="true">' + [["done", n.done], ["in_progress", n.in_progress], ["planned", n.planned], ["informational", n.other]]
@@ -97,15 +98,16 @@
   }
 
   /* ---- layout ---- */
-  const lanes = () => S.iso && S.actor ? [S.actor] : S.l === "none" ? [] : S.l === "team" ? [...new Set(D.chapters.flatMap(ch => ch.slices.map(id => D.info[id].team)))] : D.actors;
+  const HDR = () => S.st === 1 ? 262 : 122;
+  const lanes = () => S.st === 1 ? [] : S.iso && S.actor ? [S.actor] : S.l === "none" ? [] : S.l === "team" ? [...new Set(D.chapters.flatMap(ch => ch.slices.map(id => D.info[id].team)))] : D.actors;
   const laneOf = i => S.iso && S.actor ? i.actor : S.l === "team" ? i.team : i.actor;
   function computeLayout(){
     const L = lanes(), rw = L.length ? (innerWidth < 700 ? 92 : 132) : 0, vw = sc.clientWidth || 1200, vh = sc.clientHeight || 600;
     const nL = Math.max(1, L.length), gap = S.st === 1 ? 10 : 24, pos = {};
     let x = 0;
-    const nch = D.chapters.length, avail = vw - rw - gap * (D.groups.length - 1) - 2, chw1 = Math.max(66, avail / Math.max(1, nch));
+    const nch = D.chapters.length, avail = vw - rw - gap * (D.groups.length - 1) - 2, chw1 = Math.max(176, avail / Math.max(1, nch));
     let row, th;
-    if(S.st === 1){ row = Math.max(14, Math.min(30, (vh - 122 - 18) / nL)); th = row - 4; }
+    if(S.st === 1){ row = 0; th = 0; }
     else { row = ROWH[S.st]; th = TILE[S.st].h; }
     const groups = [];
     D.groups.forEach(g => {
@@ -117,7 +119,7 @@
       });
       groups.push({...g, x:gx, w:x - gx}); x += gap;
     });
-    return {L, rw, W:Math.max(1, x - gap), H:nL * row + 10, row, th, pos, groups};
+    return {L, rw, W:Math.max(1, x - gap), H:S.st === 1 ? 0 : nL * row + 10, row, th, pos, groups};
   }
   function tileBox(ch, i, r){
     const p = LY.pos[ch.id], top = r * LY.row + (LY.row - LY.th) / 2;
@@ -133,6 +135,7 @@
     LY.groups.forEach(g => { h += '<div class="tl-vl pr" style="left:' + g.x + 'px"></div>'; });
     D.chapters.forEach(ch => {
       const p = LY.pos[ch.id]; if(!p) return;
+      if(S.st === 1) return;
       h += '<div class="tl-vl" style="left:' + p.x + 'px"></div>';
       ch.slices.forEach((id, i) => {
         const inf = D.info[id]; let r = 0;
@@ -144,14 +147,17 @@
           (q ? '<i class="q" title="' + q + ' open question' + (q > 1 ? "s" : "") + '">?</i>' : "") + (sec ? '<i class="s" title="Security stake">' + SHIELD + "</i>" : "") + "</button>";
       });
     });
-    const hdr = '<div class="tl-hdr" style="width:' + (rw + W) + 'px">' + (rw ? '<div class="tl-corner" style="width:' + rw + 'px">' + (S.l === "team" ? "Team" : "Actor") + "</div>" : "") +
+    const hh = HDR(), card = S.st === 1;
+    const chDim = ch => (S.f === "questions" && !chQ(ch)) || (S.f === "security" && !chS(ch)) || (S.actor && !ch.slices.some(id => D.info[id].actor === S.actor));
+    frame.style.flex = card ? "none" : ""; frame.style.height = card ? (hh + 2) + "px" : "";
+    const hdr = '<div class="tl-hdr" style="height:' + hh + "px;width:" + (rw + W) + 'px">' + (rw ? '<div class="tl-corner" style="height:' + (hh - 1) + "px;width:" + rw + 'px">' + (S.l === "team" ? "Team" : "Actor") + "</div>" : "") +
       LY.groups.map(g => '<div class="tl-p" style="left:' + (rw + g.x) + "px;width:" + g.w + 'px">' + E.esc(g.title) + "<span>" + E.esc(g.subtitle || "") + "</span></div>").join("") +
       D.chapters.map(ch => { const p = LY.pos[ch.id]; if(!p) return "";
-        return '<button class="tl-c' + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + 'px"><div class="tl-cn">' +
-          (ch.ui ? "" : "CH " + ch.n) + '</div><div class="tl-ct">' + E.esc(ch.title) + "</div>" + pbar(ch) + '<div class="tl-bds">' + badges(ch) + '</div><div class="tl-ux">' + E.esc(ch.ux) + "</div></button>"; }).join("") + "</div>";
+        return '<button class="tl-c' + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + (card && chDim(ch) ? " dim" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + "px;height:" + (hh - 23) + 'px"><div class="tl-cn">' +
+          (ch.ui ? "" : "CH " + ch.n) + '</div><div class="tl-ct">' + E.esc(ch.title) + "</div>" + (card ? '<div class="tl-ux">' + E.esc(ch.ux) + '</div><div class="tl-stat">' + E.esc(chStat(ch)) + "</div>" : "") + pbar(ch) + '<div class="tl-bds">' + badges(ch) + "</div>" + (card ? '<div class="tl-end">' + (ch.end ? "<b>At the end:</b> " + E.esc(ch.end) : "") + "</div>" : '<div class="tl-ux">' + E.esc(ch.ux) + "</div>") + "</button>"; }).join("") + "</div>";
     const rail = rw ? '<div class="tl-rail" style="width:' + rw + "px;height:" + H + 'px">' + L.map((l, i) => '<button data-lane="' + E.esc(l) + '" aria-pressed="' + (S.l === "actor" && l === S.actor) + '" title="' + E.esc(l) + '" style="top:' + i * row + "px;height:" + row + "px;" + (row < 18 ? "font-size:10px" : "") + '">' + E.esc(l) + "</button>").join("") + "</div>" : "";
     sheet.style.width = (rw + W) + "px";
-    sheet.innerHTML = hdr + '<div class="tl-body" style="height:' + H + 'px">' + rail + '<div class="tl-plane" style="left:' + rw + "px;width:" + W + "px;height:" + H + 'px">' + h + "</div></div>";
+    sheet.innerHTML = hdr + (card ? "" : '<div class="tl-body" style="height:' + H + 'px">' + rail + '<div class="tl-plane" style="left:' + rw + "px;width:" + W + "px;height:" + H + 'px">' + h + "</div></div>");
   }
   function anchorAt(cx){ if(!LY) return null; const px = sc.scrollLeft + cx - LY.rw; for(const ch of D.chapters){ const p = LY.pos[ch.id]; if(p && px >= p.x && px < p.x + p.w) return {id:ch.id, f:(px - p.x) / p.w}; } return {id:D.chapters[0].id, f:0}; }
   function restore(a, cx){ if(!a) return; const p = LY.pos[a.id]; if(p) sc.scrollLeft = p.x + a.f * p.w + LY.rw - cx; }
@@ -165,7 +171,7 @@
     host.querySelector(".tl-bar").innerHTML =
       (pr && pr.length ? seg("tl-presets", "Audience", pr.map((p, i) => [i, E.esc(p.name)]), S.preset) : "") +
       '<div class="tl-grp"><span class="tl-lbl">Actor</span><select id="tl-actor" aria-label="Go to an actor"><option value="">All actors</option>' + D.actors.map(a => "<option" + (a === S.actor ? " selected" : "") + ">" + E.esc(a) + "</option>").join("") + '</select><button class="tl-tg" id="tl-iso" aria-pressed="' + S.iso + '"' + (S.actor ? "" : " disabled") + ">Only this actor</button></div>" +
-      seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l) +
+      (S.st === 1 ? "" : seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l)) +
       seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"], ["security", "Security"]], S.f) +
       seg("tl-zoom", "Zoom", [["out", "−"], [1, "Overview"], [2, "Slices"], [3, "Detail"], ["in", "+"]], S.st);
     const sw = (f, l, r) => '<span><i class="sw" style="background:' + f + ";border:1.5px solid " + l + ";" + (r || "") + '"></i>';
@@ -199,7 +205,7 @@
     if(S.st === 1){ S.st = 2; chrome(); build(); }
     const ch = D.chapters.find(c => c.slices.includes(id)); if(!ch) return;
     const i = ch.slices.indexOf(id), inf = D.info[id], r = LY.L.length ? Math.max(0, LY.L.indexOf(laneOf(inf))) : 0, b = tileBox(ch, i, r);
-    sc.scrollTo({left:Math.max(0, b.left + b.w / 2 + LY.rw - sc.clientWidth / 2), top:Math.max(0, b.top + b.h / 2 - (sc.clientHeight - 122) / 2), behavior:"smooth"});
+    sc.scrollTo({left:Math.max(0, b.left + b.w / 2 + LY.rw - sc.clientWidth / 2), top:Math.max(0, b.top + b.h / 2 - (sc.clientHeight - HDR()) / 2), behavior:"smooth"});
   }
   function setActor(a, go){
     S.actor = a; if(!a) S.iso = false; if(a && S.l !== "actor") S.l = "actor";
@@ -231,9 +237,9 @@
   function ensureVisible(id){
     const ch = chapterOf(id); if(!ch) return;
     const i = ch.slices.indexOf(id), inf = D.info[id], r = LY.L.length ? Math.max(0, LY.L.indexOf(laneOf(inf))) : 0, b = tileBox(ch, i, r);
-    const l = b.left + LY.rw, t = b.top + 122, mx = 48;
+    const l = b.left + LY.rw, t = b.top + HDR(), mx = 48;
     const x = l - mx < sc.scrollLeft + LY.rw ? l - mx - LY.rw : l + b.w + mx > sc.scrollLeft + sc.clientWidth ? l + b.w + mx - sc.clientWidth : sc.scrollLeft;
-    const y = t - mx < sc.scrollTop + 122 ? t - mx - 122 : t + b.h + mx > sc.scrollTop + sc.clientHeight ? t + b.h + mx - sc.clientHeight : sc.scrollTop;
+    const y = t - mx < sc.scrollTop + HDR() ? t - mx - HDR() : t + b.h + mx > sc.scrollTop + sc.clientHeight ? t + b.h + mx - sc.clientHeight : sc.scrollTop;
     if(x !== sc.scrollLeft || y !== sc.scrollTop) sc.scrollTo({left:Math.max(0, x), top:Math.max(0, y), behavior:"smooth"});
   }
   // To the board, centered on the slice at 100%; the browser Back button returns here, with the same view.
@@ -323,7 +329,7 @@
     host = document.getElementById("board-timeline"); if(!host) return;
     D = prepare();
     host.innerHTML = '<div class="tl-bar"></div><div class="tl-legend"></div><div class="tl-frame"><div class="tl-sc" tabindex="0" aria-label="Timeline. Scroll or drag to move."><div class="tl-sheet"></div></div></div><div class="tl-info"></div><div class="tl-tip"></div>';
-    sc = host.querySelector(".tl-sc"); sheet = host.querySelector(".tl-sheet"); info = host.querySelector(".tl-info"); tip = host.querySelector(".tl-tip");
+    frame = host.querySelector(".tl-frame"); sc = host.querySelector(".tl-sc"); sheet = host.querySelector(".tl-sheet"); info = host.querySelector(".tl-info"); tip = host.querySelector(".tl-tip");
     if(D.cfg.presets && D.cfg.presets.length){ const p = D.cfg.presets[0]; S.preset = 0; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; }
     const saved = restoreState();
     wire(); built = true;
