@@ -1167,7 +1167,7 @@ const VIEW_HINTS = {
   storming: "Adjacent notes show local flow; dashed arrows connect sequential workflows; independent flows run in parallel.",
   contextmap: "Bounded contexts of the whole model and the upstream → downstream relationships derived from cross-context event consumption.",
   actors: "One actor at a time: the role, then the journey, slice by slice in story order. Open a slice on the board, on a slide, or on the timeline.",
-  timeline: "Time flows left → right, one tile per slice. Zoom with + and −, or 1, 2, 3; drag or scroll to move; click a tile for its questions, double-click it for its scenarios.",
+  timeline: "Time flows left → right, one tile per slice. Zoom with + and −, or 2 and 3; drag or scroll to move; click a tile for its questions, double-click it for its scenarios.",
   chapters: "Each chapter previews its first and last slice. Open a chapter to see its Model, Compact, Storming, and Slides views.",
   index: "Slices are numbered within each chapter, in board order. Flow previews show stages, not connections between slices.",
   offboard: "Workflows the board does not list. They have no place in the story sequence, the chapters, or the slides. Click one for its scenarios.",

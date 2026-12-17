@@ -39,7 +39,7 @@ func TestRenderHTML_HasTimelinePage(t *testing.T) {
 		{name: "the timeline hands the slice to the board", expected: `"emc-focus"`},
 		{name: "the way back is labelled", expected: "← Timeline"},
 		{name: "state kept across the reload of a chapter", expected: `"emc-timeline:"`},
-		{name: "three zoom stops", expected: `["out", "−"], [1, "Overview"], [2, "Slices"], [3, "Detail"]`},
+		{name: "two zoom stops", expected: `["out", "−"], [2, "Slices"], [3, "Detail"]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if !strings.Contains(html, tc.expected) {

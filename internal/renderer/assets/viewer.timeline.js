@@ -1,11 +1,11 @@
 /* --------------------------- Timeline page --------------------------- */
 /* One timeline of the whole model: chapters left to right, one tile per slice, lanes
-   = actors or teams. Zoom has three stops, each a real layout (no scaling): the whole
-   story, the slices, the detail with command and event. Scrolling is native.
+   = actors or teams. Zoom has two stops, each a real layout (no scaling): the slices, and
+   the detail with command and event. Scrolling is native.
 
    A host page can set window.EMC_TIMELINE before this script runs:
      groups:   [{title, subtitle, chapters:[chapterId, ...]}]   chapters grouped under a heading
-     presets:  [{name, zoom:1|2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"}]
+     presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"} or {name, page:"chapters"}]
      security: {tags:[...], tagPrefixes:[...], text:"regex"}      what marks a security stake
    Without a config the page shows every chapter under one heading and marks a security
    stake on the tag "security" or a tag starting with "sr-". */
@@ -86,7 +86,6 @@
   const chQ = ch => ch.slices.reduce((a, id) => a + D.info[id].questions.length, 0);
   const chS = ch => ch.slices.filter(id => secOn(D.info[id])).length;
   const hue = s => E.statusVar(s || "created");
-  function chStat(ch){ const n = counts(ch); return ch.slices.length + " slices · " + n.done + " done · " + n.in_progress + " in progress · " + n.planned + " planned"; }
   function pbar(ch){
     const n = counts(ch), t = Math.max(1, ch.slices.length);
     return '<div class="tl-pb" aria-hidden="true">' + [["done", n.done], ["in_progress", n.in_progress], ["planned", n.planned], ["informational", n.other]]
@@ -99,57 +98,31 @@
 
   /* ---- layout ---- */
   const HDR = () => 122;
-  const lanes = () => S.st === 1 ? [] : S.iso && S.actor ? [S.actor] : S.l === "none" ? [] : S.l === "team" ? [...new Set(D.chapters.flatMap(ch => ch.slices.map(id => D.info[id].team)))] : D.actors;
+  const lanes = () => S.iso && S.actor ? [S.actor] : S.l === "none" ? [] : S.l === "team" ? [...new Set(D.chapters.flatMap(ch => ch.slices.map(id => D.info[id].team)))] : D.actors;
   const laneOf = i => S.iso && S.actor ? i.actor : S.l === "team" ? i.team : i.actor;
   function computeLayout(){
-    const L = lanes(), rw = L.length ? (innerWidth < 700 ? 92 : 132) : 0, vw = sc.clientWidth || 1200, vh = sc.clientHeight || 600;
-    const nL = Math.max(1, L.length), gap = S.st === 1 ? 10 : 24, pos = {};
+    const L = lanes(), rw = L.length ? (innerWidth < 700 ? 92 : 132) : 0;
+    const nL = Math.max(1, L.length), gap = 24, pos = {};
     let x = 0;
-    const nch = D.chapters.length, avail = vw - rw - gap * (D.groups.length - 1) - 2, chw1 = Math.max(176, avail / Math.max(1, nch));
-    let row, th;
-    if(S.st === 1){ row = 0; th = 0; }
-    else { row = ROWH[S.st]; th = TILE[S.st].h; }
+    const row = ROWH[S.st], th = TILE[S.st].h;
     const groups = [];
     D.groups.forEach(g => {
       const gx = x;
       g.chapters.forEach(id => {
         const ch = D.byId.get(id); if(!ch) return;
-        const w = S.st === 1 ? chw1 : Math.max(ch.slices.length, S.st === 2 ? 4 : 3) * CW[S.st];
+        const w = Math.max(ch.slices.length, S.st === 2 ? 4 : 3) * CW[S.st];
         pos[id] = {x, w, n:ch.slices.length}; x += w;
       });
       groups.push({...g, x:gx, w:x - gx}); x += gap;
     });
-    return {L, rw, W:Math.max(1, x - gap), H:S.st === 1 ? 0 : nL * row + 10, row, th, pos, groups};
+    return {L, rw, W:Math.max(1, x - gap), H:nL * row + 10, row, th, pos, groups};
   }
   function tileBox(ch, i, r){
     const p = LY.pos[ch.id], top = r * LY.row + (LY.row - LY.th) / 2;
-    if(S.st === 1){ const step = (p.w - 8) / Math.max(1, p.n); return {left:p.x + 4 + i * step, top, w:Math.max(2, step - 1.5), h:LY.th}; }
     return {left:p.x + (CW[S.st] - TILE[S.st].w) / 2 + i * CW[S.st], top, w:TILE[S.st].w, h:TILE[S.st].h};
-  }
-  const chDim = ch => (S.f === "questions" && !chQ(ch)) || (S.f === "security" && !chS(ch)) || (S.actor && !ch.slices.some(id => D.info[id].actor === S.actor));
-  const sum = chs => { const r = {n:0, done:0, in_progress:0, planned:0, other:0, q:0, s:0}; chs.forEach(c => { const k = counts(c); r.n += c.slices.length; r.done += k.done; r.in_progress += k.in_progress; r.planned += k.planned; r.other += k.other; r.q += chQ(c); r.s += chS(c); }); return r; };
-  const bar = (r, cls) => { const t = Math.max(1, r.n); return '<div class="' + (cls || "tl-pb") + '" aria-hidden="true">' + [["done", r.done], ["in_progress", r.in_progress], ["planned", r.planned], ["informational", r.other]].map(([k, v]) => '<i style="width:' + v / t * 100 + '%;background:' + hue(k) + '"></i>').join("") + "</div>"; };
-  const mk = r => (r.q ? '<span class="tl-bd q" title="Open questions">? ' + r.q + "</span>" : "") + (r.s ? '<span class="tl-bd s" title="Slices with a security stake">' + SHIELD + r.s + "</span>" : "");
-  // Overview: the steps of the story as panels, the chapters of each as rows. It fits the screen: no sideways scrolling.
-  function buildOverview(){
-    sc.className = "tl-sc tl-st1";
-    sheet.style.width = "";
-    frame.style.flex = ""; frame.style.height = "";
-    const panels = D.groups.map(g => {
-      const chs = g.chapters.map(id => D.byId.get(id)).filter(Boolean); if(!chs.length) return "";
-      const a = sum(chs);
-      return '<section class="tl-pn" style="grid-column:span ' + Math.max(2, Math.min(5, chs.length + 1)) + '"><header><div class="tl-pt">' + E.esc(g.title) + '</div><div class="tl-ps">' + E.esc(g.subtitle || "") + "</div></header>" +
-        (g.summary ? '<p class="tl-sum">' + E.esc(g.summary) + "</p>" : "") + bar(a, "tl-pb big") +
-        '<div class="tl-pst">' + a.n + " slices · " + a.done + " done · " + a.in_progress + " in progress · " + a.planned + " planned</div>" +
-        '<div class="tl-bds">' + mk(a) + "</div>" +
-        '<ol class="tl-rows">' + chs.map(c => '<li><button class="tl-row' + (S.selCh === c.id ? " on" : "") + (chDim(c) ? " dim" : "") + '" data-ch="' + E.esc(c.id) + '"><span class="n">' + (c.ui ? "" : c.n) + '</span><span class="b"><span class="t">' + E.esc(c.title) + "</span>" + bar(sum([c]), "tl-pb mini") + "</span><span class=\"m\">" + mk(sum([c])) + "</span></button></li>").join("") + "</ol></section>";
-    }).join("");
-    sheet.innerHTML = '<div class="tl-ov" style="grid-template-columns:repeat(' + D.groups.reduce((a, g) => a + Math.max(2, Math.min(5, g.chapters.length + 1)), 0) + ',minmax(0,1fr))">' + panels + "</div>";
   }
   function build(){
     LY = computeLayout();
-    if(S.st === 1){ buildOverview(); return; }
-    frame.style.flex = ""; frame.style.height = "";
     const {L, rw, W, H, row} = LY;
     sc.className = "tl-sc tl-st" + S.st;
     let h = "";
@@ -157,7 +130,6 @@
     LY.groups.forEach(g => { h += '<div class="tl-vl pr" style="left:' + g.x + 'px"></div>'; });
     D.chapters.forEach(ch => {
       const p = LY.pos[ch.id]; if(!p) return;
-      if(S.st === 1) return;
       h += '<div class="tl-vl" style="left:' + p.x + 'px"></div>';
       ch.slices.forEach((id, i) => {
         const inf = D.info[id]; let r = 0;
@@ -169,16 +141,15 @@
           (q ? '<i class="q" title="' + q + ' open question' + (q > 1 ? "s" : "") + '">?</i>' : "") + (sec ? '<i class="s" title="Security stake">' + SHIELD + "</i>" : "") + "</button>";
       });
     });
-    const hh = HDR(), card = S.st === 1;
-
+    const hh = HDR();
     const hdr = '<div class="tl-hdr" style="height:' + hh + "px;width:" + (rw + W) + 'px">' + (rw ? '<div class="tl-corner" style="height:' + (hh - 1) + "px;width:" + rw + 'px">' + (S.l === "team" ? "Team" : "Actor") + "</div>" : "") +
       LY.groups.map(g => '<div class="tl-p" style="left:' + (rw + g.x) + "px;width:" + g.w + 'px">' + E.esc(g.title) + "<span>" + E.esc(g.subtitle || "") + "</span></div>").join("") +
       D.chapters.map(ch => { const p = LY.pos[ch.id]; if(!p) return "";
-        return '<button class="tl-c' + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + (card && chDim(ch) ? " dim" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + "px;height:" + (hh - 23) + 'px"><div class="tl-cn">' +
-          (ch.ui ? "" : "CH " + ch.n) + '</div><div class="tl-ct">' + E.esc(ch.title) + "</div>" + (card ? '<div class="tl-ux">' + E.esc(ch.ux) + '</div><div class="tl-stat">' + E.esc(chStat(ch)) + "</div>" : "") + pbar(ch) + '<div class="tl-bds">' + badges(ch) + "</div>" + (card ? '<div class="tl-end">' + (ch.end ? "<b>At the end:</b> " + E.esc(ch.end) : "") + "</div>" : '<div class="tl-ux">' + E.esc(ch.ux) + "</div>") + "</button>"; }).join("") + "</div>";
+        return '<button class="tl-c' + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + "px;height:" + (hh - 23) + 'px"><div class="tl-cn">' +
+          (ch.ui ? "" : "CH " + ch.n) + '</div><div class="tl-ct">' + E.esc(ch.title) + "</div>" + pbar(ch) + '<div class="tl-bds">' + badges(ch) + "</div>" + ('<div class="tl-ux">' + E.esc(ch.ux) + "</div>") + "</button>"; }).join("") + "</div>";
     const rail = rw ? '<div class="tl-rail" style="width:' + rw + "px;height:" + H + 'px">' + L.map((l, i) => '<button data-lane="' + E.esc(l) + '" aria-pressed="' + (S.l === "actor" && l === S.actor) + '" title="' + E.esc(l) + '" style="top:' + i * row + "px;height:" + row + "px;" + (row < 18 ? "font-size:10px" : "") + '">' + E.esc(l) + "</button>").join("") + "</div>" : "";
     sheet.style.width = (rw + W) + "px";
-    sheet.innerHTML = hdr + (card ? "" : '<div class="tl-body" style="height:' + H + 'px">' + rail + '<div class="tl-plane" style="left:' + rw + "px;width:" + W + "px;height:" + H + 'px">' + h + "</div></div>");
+    sheet.innerHTML = hdr + '<div class="tl-body" style="height:' + H + 'px">' + rail + '<div class="tl-plane" style="left:' + rw + "px;width:" + W + "px;height:" + H + 'px">' + h + "</div></div>";
   }
   function anchorAt(cx){ if(!LY) return null; const px = sc.scrollLeft + cx - LY.rw; for(const ch of D.chapters){ const p = LY.pos[ch.id]; if(p && px >= p.x && px < p.x + p.w) return {id:ch.id, f:(px - p.x) / p.w}; } return {id:D.chapters[0].id, f:0}; }
   function restore(a, cx){ if(!a) return; const p = LY.pos[a.id]; if(p) sc.scrollLeft = p.x + a.f * p.w + LY.rw - cx; }
@@ -192,9 +163,9 @@
     host.querySelector(".tl-bar").innerHTML =
       (pr && pr.length ? seg("tl-presets", "Audience", pr.map((p, i) => [i, E.esc(p.name)]), S.preset) : "") +
       '<div class="tl-grp"><span class="tl-lbl">Actor</span><select id="tl-actor" aria-label="Go to an actor"><option value="">All actors</option>' + D.actors.map(a => "<option" + (a === S.actor ? " selected" : "") + ">" + E.esc(a) + "</option>").join("") + '</select><button class="tl-tg" id="tl-iso" aria-pressed="' + S.iso + '"' + (S.actor ? "" : " disabled") + ">Only this actor</button></div>" +
-      (S.st === 1 ? "" : seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l)) +
+      seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l) +
       seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"], ["security", "Security"]], S.f) +
-      seg("tl-zoom", "Zoom", [["out", "−"], [1, "Overview"], [2, "Slices"], [3, "Detail"], ["in", "+"]], S.st);
+      seg("tl-zoom", "Zoom", [["out", "−"], [2, "Slices"], [3, "Detail"], ["in", "+"]], S.st);
     const sw = (f, l, r) => '<span><i class="sw" style="background:' + f + ";border:1.5px solid " + l + ";" + (r || "") + '"></i>';
     host.querySelector(".tl-legend").innerHTML = sw("linear-gradient(var(--command-fill) 50%,var(--event-fill) 50%)", "var(--command-line)") + "Command, then event</span>" +
       sw("var(--proc-fill)", "var(--proc-line)", "border-radius:99px") + "Automation</span>" + sw("var(--read-fill)", "var(--read-line)") + "Read model</span>" +
@@ -220,10 +191,9 @@
   }
 
   /* ---- zoom and moves ---- */
-  function setStop(n, cx){ n = Math.max(1, Math.min(3, n)); if(n === S.st) return; const was = S.st; S.st = n; chrome(); rebuild(cx); if(was === 1 && S.selCh) scrollToChapter(S.selCh, false); }
+  function setStop(n, cx){ n = Math.max(2, Math.min(3, n)); if(n === S.st) return; S.st = n; chrome(); rebuild(cx); }
   function scrollToChapter(id, smooth){ const p = LY.pos[id]; if(p) sc.scrollTo({left:Math.max(0, p.x), behavior:smooth ? "smooth" : "auto"}); }
   function reveal(id){
-    if(S.st === 1){ S.st = 2; chrome(); build(); }
     const ch = D.chapters.find(c => c.slices.includes(id)); if(!ch) return;
     const i = ch.slices.indexOf(id), inf = D.info[id], r = LY.L.length ? Math.max(0, LY.L.indexOf(laneOf(inf))) : 0, b = tileBox(ch, i, r);
     sc.scrollTo({left:Math.max(0, b.left + b.w / 2 + LY.rw - sc.clientWidth / 2), top:Math.max(0, b.top + b.h / 2 - (sc.clientHeight - HDR()) / 2), behavior:"smooth"});
@@ -235,6 +205,7 @@
   }
   function applyPreset(i){
     const p = D.cfg.presets[i]; if(!p) return;
+    if(p.page){ location.hash = "#" + p.page; return; }
     S.preset = i; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; S.actor = ""; S.iso = false; S.sel = null; S.selCh = null;
     chrome(); build(); sc.scrollLeft = 0; sc.scrollTop = 0; summary();
   }
@@ -249,6 +220,7 @@
     try{
       const j = JSON.parse(sessionStorage.getItem(KEY()) || "null"); if(!j) return null;
       ["st", "l", "f", "actor", "iso", "preset"].forEach(k => { if(j[k] !== undefined) S[k] = j[k]; });
+      S.st = Math.max(2, Math.min(3, S.st));
       S.sel = j.sel && D.info[j.sel] ? j.sel : null; S.selCh = j.selCh && D.byId.has(j.selCh) ? j.selCh : null;
       return j;
     }catch(_){ return null; }
@@ -303,7 +275,7 @@
     host.addEventListener("click", e => {
       const b = e.target.closest("button, a"); if(!b) return;
       if(b.dataset.s){ select(b.dataset.s); return; }
-      if(b.dataset.ch){ S.sel = null; S.selCh = b.dataset.ch; sc.querySelectorAll(".tl-t.sel").forEach(t => t.classList.remove("sel")); sc.querySelectorAll(".tl-row").forEach(r => r.classList.toggle("on", r.dataset.ch === b.dataset.ch)); summary(); persist(); return; }
+      if(b.dataset.ch){ S.sel = null; S.selCh = b.dataset.ch; sc.querySelectorAll(".tl-t.sel").forEach(t => t.classList.remove("sel")); summary(); persist(); return; }
       if(b.dataset.lane !== undefined){ setActor(S.actor === b.dataset.lane ? "" : b.dataset.lane, false); return; }
       if(b.dataset.actor){ setActor(b.dataset.actor, true); return; }
       if(b.dataset.open){ E.openSliceDetail(D.info[b.dataset.open].slice, "timeline"); return; }
@@ -322,13 +294,12 @@
     host.addEventListener("change", e => { if(e.target.id === "tl-actor") setActor(e.target.value, true); });
     sc.addEventListener("dblclick", e => {
       const t = e.target.closest(".tl-t"); if(t){ openBoard(t.dataset.s); return; }
-      const row = e.target.closest(".tl-row"); if(row){ S.selCh = row.dataset.ch; S.sel = null; S.st = 2; chrome(); build(); scrollToChapter(row.dataset.ch, false); persist(); return; }
       const h = e.target.closest(".tl-c"); if(h){ S.st = 3; chrome(); build(); scrollToChapter(h.dataset.ch, false); }
     });
     document.addEventListener("keydown", e => {
       const tg = e.target && e.target.closest ? e.target : null;
       if(document.body.dataset.view !== "timeline" || (tg && tg.matches("input,textarea,select"))) return;
-      if(e.key === "1" || e.key === "2" || e.key === "3") setStop(+e.key);
+      if(e.key === "2" || e.key === "3") setStop(+e.key);
       else if(e.key === "+" || e.key === "=") setStop(S.st + 1);
       else if(e.key === "-") setStop(S.st - 1);
       else if(e.key.toLowerCase() === "a"){ e.preventDefault(); host.querySelector("#tl-actor").focus(); }
@@ -353,7 +324,7 @@
     D = prepare();
     host.innerHTML = '<div class="tl-bar"></div><div class="tl-legend"></div><div class="tl-frame"><div class="tl-sc" tabindex="0" aria-label="Timeline. Scroll or drag to move."><div class="tl-sheet"></div></div></div><div class="tl-info"></div><div class="tl-tip"></div>';
     frame = host.querySelector(".tl-frame"); sc = host.querySelector(".tl-sc"); sheet = host.querySelector(".tl-sheet"); info = host.querySelector(".tl-info"); tip = host.querySelector(".tl-tip");
-    if(D.cfg.presets && D.cfg.presets.length){ const p = D.cfg.presets[0]; S.preset = 0; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; }
+    if(D.cfg.presets && D.cfg.presets.length){ const k = Math.max(0, D.cfg.presets.findIndex(x => !x.page)), p = D.cfg.presets[k]; S.preset = k; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; }
     const saved = restoreState();
     wire(); built = true;
     let raf = 0; sc.addEventListener("scroll", () => { if(document.body.dataset.view === "timeline"){ S.lastL = sc.scrollLeft; S.lastT = sc.scrollTop; } cancelAnimationFrame(raf); raf = requestAnimationFrame(persist); }, {passive:true});
@@ -368,7 +339,7 @@
     let handed = null;
     try{ handed = sessionStorage.getItem("emc-timeline-actor"); sessionStorage.removeItem("emc-timeline-actor"); }catch(_){}
     if(handed && D.actors.includes(handed)){ setActor(handed, true); }
-    if(last && D.info[last] && last !== S.sel){ if(S.st === 1){ S.st = 2; chrome(); build(); } select(last); ensureVisible(last); }
+    if(last && D.info[last] && last !== S.sel){ select(last); ensureVisible(last); }
   }
   // The derived facts of every slice, shared with the actors page.
   E.timelineData = () => D || (D = prepare());
