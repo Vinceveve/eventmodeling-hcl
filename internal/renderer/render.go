@@ -39,6 +39,18 @@ var viewerCompactJS string
 //go:embed assets/viewer.chapters.js
 var viewerChaptersJS string
 
+//go:embed assets/viewer.timeline.css
+var viewerTimelineCSS string
+
+//go:embed assets/viewer.timeline.js
+var viewerTimelineJS string
+
+//go:embed assets/viewer.actors.css
+var viewerActorsCSS string
+
+//go:embed assets/viewer.actors.js
+var viewerActorsJS string
+
 //go:embed assets/viewer.slides.css
 var viewerSlidesCSS string
 
@@ -55,6 +67,10 @@ const (
 	stylesCompactMarker  = "__STYLES_COMPACT__"
 	scriptCompactMarker  = "__SCRIPT_COMPACT__"
 	scriptChaptersMarker = "__SCRIPT_CHAPTERS__"
+	stylesTimelineMarker = "__STYLES_TIMELINE__"
+	scriptTimelineMarker = "__SCRIPT_TIMELINE__"
+	stylesActorsMarker   = "__STYLES_ACTORS__"
+	scriptActorsMarker   = "__SCRIPT_ACTORS__"
 	stylesSlidesMarker   = "__STYLES_SLIDES__"
 	scriptSlidesMarker   = "__SCRIPT_SLIDES__"
 	modelMarker          = "__MODEL_JSON__"
@@ -75,6 +91,10 @@ func RenderHTML(view *ViewModel) (string, error) {
 	doc = strings.Replace(doc, scriptCMMarker, viewerContextMapJS, 1)
 	doc = strings.Replace(doc, scriptCompactMarker, viewerCompactJS, 1)
 	doc = strings.Replace(doc, scriptChaptersMarker, viewerChaptersJS, 1)
+	doc = strings.Replace(doc, stylesTimelineMarker, viewerTimelineCSS, 1)
+	doc = strings.Replace(doc, scriptTimelineMarker, viewerTimelineJS, 1)
+	doc = strings.Replace(doc, stylesActorsMarker, viewerActorsCSS, 1)
+	doc = strings.Replace(doc, scriptActorsMarker, viewerActorsJS, 1)
 	doc = strings.Replace(doc, stylesSlidesMarker, viewerSlidesCSS, 1)
 	doc = strings.Replace(doc, scriptSlidesMarker, viewerSlidesJS, 1)
 	doc = strings.Replace(doc, specVersionMarker, version.Spec, 1)

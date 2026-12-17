@@ -688,7 +688,7 @@ func (a *adapter) adaptChapters(source []model.Chapter) []Chapter {
 				slices = append(slices, workflow.ID)
 			}
 		}
-		chapters = append(chapters, Chapter{ID: chapter.ID, Title: label(chapter.Title, chapter.ID, chapter.TitlePresent), Slices: slices})
+		chapters = append(chapters, Chapter{ID: chapter.ID, Title: label(chapter.Title, chapter.ID, chapter.TitlePresent), Description: chapter.Description, Slices: slices})
 	}
 	return chapters
 }

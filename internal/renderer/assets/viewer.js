@@ -26,10 +26,14 @@ const normalizeChapters = model => {
 const chapters = normalizeChapters(FULL_MODEL);
 const chapterHref = id => "#chapter/" + encodeURIComponent(id);
 // The route grammar has one owner. Load-time chapter scoping and navigation both read it.
-//   #chapters | #contextmap | #offboard | #chapter/<id>[/<view>] | #<view>   with  #…/slides/<n>
+//   #chapters | #index | #timeline | #contextmap | #offboard | #chapter/<id>[/<view>] | #<view>   with  #…/slides/<n>
 function parseHash(hash){
   if(hash === "#chapters") return {page:"chapters"};
   if(hash === "#index") return {page:"index"};
+  if(hash === "#timeline") return {page:"timeline"};
+  if(hash === "#actors") return {page:"actors", actorId:null};
+  const actorMatch = hash.match(/^#actor\/([^/]+)$/);
+  if(actorMatch){ try{ return {page:"actors", actorId:decodeURIComponent(actorMatch[1])}; }catch(_){ return null; } }
   if(hash === "#offboard") return {page:"offboard"};
   if(hash === "#contextmap") return {page:"contextmap"};
   const match = hash.match(/^#(?:chapter\/([^/]+)\/?)?(model|compact|storming|slides)?(?:\/(\d+))?$/);
@@ -168,6 +172,7 @@ function openSlice(i){
 }
 // The drawer for one slice; `place` names where it sits (story position or off-board).
 function openSliceDetail(s, place){
+  try{ sessionStorage.setItem("emc-last-slice", s.id); }catch(_){}
   const secs = [];
 
   // scenarios
@@ -933,6 +938,30 @@ function applyDetail(){
   board.style.setProperty("--zoom-step", String(step));
 }
 
+// Open a slice on the board at 100%, centered from its left edge, and pulse its head once. The timeline
+// page sets this up through sessionStorage, because opening a chapter reloads the page.
+function focusSliceOnBoard(sliceId){
+  const board = zoomBoard();
+  if(!board) return;
+  const i = MODEL.slices.findIndex(s => s.id === sliceId);
+  const head = i < 0 ? null : board.querySelector('.slice-head[data-slice="' + i + '"]');
+  if(!head) return;
+  setZoom(1);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const sc = document.querySelector(".canvas-scroll");
+    const r = head.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    scrollNoSmooth(sc, ()=>{ sc.scrollLeft += r.left - sr.left - 24; sc.scrollTop = 0; });
+    head.classList.add("focus-pulse");
+    setTimeout(()=>head.classList.remove("focus-pulse"), 1800);
+  }));
+}
+function applyPendingFocus(){
+  let focus = null;
+  try{ focus = JSON.parse(sessionStorage.getItem("emc-focus") || "null"); sessionStorage.removeItem("emc-focus"); }catch(_){}
+  if(focus && focus.slice) focusSliceOnBoard(focus.slice);
+}
+EMC.focusSlice = focusSliceOnBoard;
+
 // Drag to move: on the canvas, or anywhere with Space held, or with the middle button. A drag never
 // ends in a click, so a card opens only on a click without a move.
 (function(){
@@ -1069,6 +1098,8 @@ function updateNavigation(){
 const boardModel = $("#board"), boardES = $("#board-es"), boardCM = $("#board-cm"), boardCompact = $("#board-compact");
 const overviewEl = $("#board-chapters"), offBoardEl = $("#board-offboard"), slidesEl = $("#board-slides"), canvasEl = $(".canvas-scroll"), legendEl = $("#legend");
 const indexEl = $("#board-index"), indexLink = $("#t-index");
+const timelineEl = $("#board-timeline"), timelineLink = $("#t-timeline");
+const actorsEl = $("#board-actors"), actorsLink = $("#t-actors");
 const fView = $("#f-view"), fFiltersEl = $("#f-filters"), contextMapLink = $("#t-contextmap"), offBoardLink = $("#t-offboard");
 const chapterNav = $("#chapter-nav"), chapterPicker = $("#chapter-picker"), chapterMenu = $("#chapter-menu");
 const chapterPrev = $("#chapter-prev"), chapterNext = $("#chapter-next");
@@ -1135,6 +1166,8 @@ const VIEW_HINTS = {
   compact: "Same slices with one events row. Each bounded context is a dashed box; the aggregate or external system is the sticky on top of its event.",
   storming: "Adjacent notes show local flow; dashed arrows connect sequential workflows; independent flows run in parallel.",
   contextmap: "Bounded contexts of the whole model and the upstream → downstream relationships derived from cross-context event consumption.",
+  actors: "One actor at a time: the role, then the journey, slice by slice in story order. Open a slice on the board, on a slide, or on the timeline.",
+  timeline: "Time flows left → right, one tile per slice. Zoom with + and −, or 1, 2, 3; drag or scroll to move; click a tile for its questions, double-click it for its scenarios.",
   chapters: "Each chapter previews its first and last slice. Open a chapter to see its Model, Compact, Storming, and Slides views.",
   index: "Slices are numbered within each chapter, in board order. Flow previews show stages, not connections between slices.",
   offboard: "Workflows the board does not list. They have no place in the story sequence, the chapters, or the slides. Click one for its scenarios.",
@@ -1211,6 +1244,13 @@ function renderNavigation(route){
   else offBoardLink.removeAttribute("aria-current");
   if(route.page === "index") indexLink.setAttribute("aria-current", "page");
   else indexLink.removeAttribute("aria-current");
+  if(route.page === "timeline") timelineLink.setAttribute("aria-current", "page");
+  else timelineLink.removeAttribute("aria-current");
+  let fromTimeline = false;
+  try{ fromTimeline = route.page !== "timeline" && sessionStorage.getItem("emc-from-timeline") === "1"; }catch(_){}
+  if(route.page === "actors") actorsLink.setAttribute("aria-current", "page");
+  else actorsLink.removeAttribute("aria-current");
+  timelineLink.textContent = fromTimeline ? "← Timeline" : "Timeline";
   const canvasBoard = route.page === "board" && isCanvasView(route.view);
   fZoomEl.hidden = !canvasBoard;
   fFiltersEl.hidden = !canvasBoard;
@@ -1248,8 +1288,12 @@ function showPage(name, route){
   slidesEl.hidden = !slides;
   const index = name === "index";
   indexEl.hidden = !index;
-  canvasEl.hidden = overview || offBoard || slides || index;
-  legendEl.hidden = overview || offBoard || slides || index;
+  const timeline = name === "timeline";
+  timelineEl.hidden = !timeline;
+  const actors = name === "actors";
+  actorsEl.hidden = !actors;
+  canvasEl.hidden = overview || offBoard || slides || index || timeline || actors;
+  legendEl.hidden = overview || offBoard || slides || index || timeline || actors;
   boardModel.hidden = name !== "model";
   boardES.hidden = name !== "storming";
   boardCM.hidden = name !== "contextmap";
@@ -1257,6 +1301,14 @@ function showPage(name, route){
   $("#foot-hint").textContent = (VIEW_HINTS[name] || "") + (isCanvasView(name) ? BOARD_HINT : "");
   if(index){
     window.renderIndex && window.renderIndex();
+    return;
+  }
+  if(timeline){
+    window.renderTimeline && window.renderTimeline();
+    return;
+  }
+  if(actors){
+    window.renderActors && window.renderActors(route && route.actorId);
     return;
   }
   if(overview){
@@ -1301,6 +1353,14 @@ function renderRoute(){
     document.title = "Index · " + FULL_MODEL.title;
     renderStats(FULL_MODEL, "the whole model");
     showPage("index");
+  } else if(route.page === "actors"){
+    document.title = "Actors · " + FULL_MODEL.title;
+    renderStats(FULL_MODEL, "the whole model");
+    showPage("actors", route);
+  } else if(route.page === "timeline"){
+    document.title = "Timeline · " + FULL_MODEL.title;
+    renderStats(FULL_MODEL, "the whole model");
+    showPage("timeline");
   } else if(route.page === "contextmap"){
     document.title = "Context Map · " + FULL_MODEL.title;
     renderStats(FULL_MODEL, "the whole model");
@@ -1314,6 +1374,7 @@ function renderRoute(){
     document.title = (route.chapter ? route.chapter.title + " · " : "") + label + " · " + FULL_MODEL.title;
     renderStats(MODEL, route.chapter ? chapterName(route.chapter) : "the whole model");
     showPage(route.view, route);
+    if(isCanvasView(route.view)) applyPendingFocus();
   }
 }
 

@@ -99,9 +99,10 @@ type ContextEdge struct {
 // Chapter lists its board workflows in board order. Off-board members appear
 // only in the off-board collection.
 type Chapter struct {
-	ID     string   `json:"id"`
-	Title  string   `json:"title"`
-	Slices []string `json:"slices"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description,omitempty"`
+	Slices      []string `json:"slices"`
 }
 
 type Hotspot struct {
