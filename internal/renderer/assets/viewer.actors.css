@@ -64,3 +64,4 @@
 .ac-role{margin-top:26px;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 14px}
 .ac-role summary{cursor:pointer;font-weight:600;font-size:13px;padding:4px 0}
 .ac-role[open] summary{margin-bottom:6px}
+.ac-lead{color:var(--ink);max-width:80ch}

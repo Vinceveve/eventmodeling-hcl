@@ -7,6 +7,7 @@
      groups:   [{title, subtitle, chapters:[chapterId, ...]}]   chapters grouped under a heading
      presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"} or {name, page:"chapters"}]
      security: {tags:[...], tagPrefixes:[...], text:"regex"}      what marks a security stake
+     intro:    "text"                                              the introduction of the actors page
    Without a config the page shows every chapter under one heading and marks a security
    stake on the tag "security" or a tag starting with "sr-". */
 (function(){
@@ -22,7 +23,7 @@
 
   const cfg = () => {
     const c = window.EMC_TIMELINE || {};
-    return {groups:c.groups || null, presets:c.presets || null,
+    return {groups:c.groups || null, presets:c.presets || null, intro:String(c.intro || ""),
       security:Object.assign({tags:["security"], tagPrefixes:["sr-"], text:null}, c.security || {})};
   };
 
