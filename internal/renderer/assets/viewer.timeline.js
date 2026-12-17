@@ -142,7 +142,7 @@
         (g.summary ? '<p class="tl-sum">' + E.esc(g.summary) + "</p>" : "") + bar(a, "tl-pb big") +
         '<div class="tl-pst">' + a.n + " slices · " + a.done + " done · " + a.in_progress + " in progress · " + a.planned + " planned</div>" +
         '<div class="tl-bds">' + mk(a) + "</div>" +
-        '<ol class="tl-rows">' + chs.map(c => '<li><button class="tl-row' + (S.selCh === c.id ? " on" : "") + (chDim(c) ? " dim" : "") + '" data-ch="' + E.esc(c.id) + '"><span class="n">' + (c.ui ? "" : c.n) + '</span><span class="t">' + E.esc(c.title) + "</span>" + bar(sum([c]), "tl-pb mini") + "<span class=\"m\">" + mk(sum([c])) + "</span></button></li>").join("") + "</ol></section>";
+        '<ol class="tl-rows">' + chs.map(c => '<li><button class="tl-row' + (S.selCh === c.id ? " on" : "") + (chDim(c) ? " dim" : "") + '" data-ch="' + E.esc(c.id) + '"><span class="n">' + (c.ui ? "" : c.n) + '</span><span class="b"><span class="t">' + E.esc(c.title) + "</span>" + bar(sum([c]), "tl-pb mini") + "</span><span class=\"m\">" + mk(sum([c])) + "</span></button></li>").join("") + "</ol></section>";
     }).join("");
     sheet.innerHTML = '<div class="tl-ov" style="grid-template-columns:repeat(' + D.groups.reduce((a, g) => a + Math.max(2, Math.min(5, g.chapters.length + 1)), 0) + ',minmax(0,1fr))">' + panels + "</div>";
   }
