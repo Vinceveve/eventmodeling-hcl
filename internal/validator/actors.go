@@ -17,7 +17,7 @@ func (v *modelValidator) validateActor(block *hcl.Block) hcl.Diagnostics {
 	schema := syntax.ActorSchema()
 	content, diagnostics := syntax.Content(block.Body, schema)
 	diagnostics = append(diagnostics, validateLiteralAttributes(content.Attributes, schema.Attributes, actorRule)...)
-	diagnostics = append(diagnostics, nonEmptyTexts(content.Attributes, "side", "designated_by", "holds", "summary", "rights", "cannot", "categories", "sources", "to_validate")...)
+	diagnostics = append(diagnostics, nonEmptyTexts(content.Attributes, "tags", "designated_by", "rights", "cannot")...)
 	if workflows := content.Attributes["also_acts_in"]; workflows != nil {
 		diagnostics = append(diagnostics, v.validateReferenceList(workflows, "workflow", "")...)
 	}
@@ -53,7 +53,7 @@ func (v *modelValidator) validateActorGroup(block *hcl.Block) hcl.Diagnostics {
 	schema := syntax.ActorGroupSchema()
 	content, diagnostics := syntax.Content(block.Body, schema)
 	diagnostics = append(diagnostics, validateLiteralAttributes(content.Attributes, schema.Attributes, actorGroupRule)...)
-	diagnostics = append(diagnostics, nonEmptyTexts(content.Attributes, "side", "can", "cannot", "categories", "sources", "to_validate")...)
+	diagnostics = append(diagnostics, nonEmptyTexts(content.Attributes, "tags", "rights", "cannot")...)
 	if workflows := content.Attributes["workflows"]; workflows != nil {
 		diagnostics = append(diagnostics, v.validateReferenceList(workflows, "workflow", "")...)
 	}

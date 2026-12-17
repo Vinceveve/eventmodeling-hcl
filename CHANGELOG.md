@@ -9,12 +9,13 @@ and typed IR. The authoritative Event Modeling HCL language history is in the
 ### Added
 
 - An actor is a role, not a person. The `actor` block can state the data of a roles book,
-  all optional: `side`, `designated_by`, `holds`, `summary`, `also_acts_in` (workflows),
-  `rights`, `cannot`, `may_also_be` and `must_not_also_be` (actors), `categories`, `sources`,
-  `to_validate`, and `risk` blocks with a `description` and an optional workflow in `on`.
+  all optional: `tags`, `designated_by`, `also_acts_in` (workflows where the actor acts
+  without a screen), `rights`, `cannot`, `may_also_be` and `must_not_also_be` (actors), and
+  `risk` blocks with a `description` and an optional workflow in `on`.
 - The top-level `actor_group` block states actors that act together (a pair, a quorum):
   `member` blocks with an `actor` and a `count` (a whole number, or a text such as `"N of M"`),
-  `workflows`, `can`, `cannot`, `risk` blocks, `categories`, `sources`, and `to_validate`.
+  `tags`, `workflows`, `rights`, `cannot`, and `risk` blocks. A hotspot, an evidence, or a
+  decision can name an actor group in `on`.
 - Error EM019: an actor in both `may_also_be` and `must_not_also_be`, an actor that names
   itself there, an actor twice in one list, an actor group without a member, or one actor in
   two member blocks. Unknown workflows and actors are EM102.

@@ -89,10 +89,10 @@ func BuildViewModel(title string, source *model.Model) *ViewModel {
 func adaptActor(actor model.Actor) Actor {
 	return Actor{
 		Title: label(actor.Title, actor.ID, actor.TitlePresent), AuthRequired: actor.AuthRequired,
-		Description: actor.Description, Side: actor.Side, DesignatedBy: actor.DesignatedBy, Holds: actor.Holds, Summary: actor.Summary,
+		Description: actor.Description, Tags: actor.Tags, DesignatedBy: actor.DesignatedBy,
 		AlsoActsIn: referenceIDs(actor.AlsoActsIn), Rights: actor.Rights, Cannot: actor.Cannot,
 		MayAlsoBe: referenceIDs(actor.MayAlsoBe), MustNotAlsoBe: referenceIDs(actor.MustNotAlsoBe),
-		Risks: adaptRisks(actor.Risks), Categories: actor.Categories, Sources: actor.Sources, ToValidate: actor.ToValidate,
+		Risks: adaptRisks(actor.Risks),
 	}
 }
 
@@ -103,9 +103,9 @@ func adaptActorGroup(group model.ActorGroup) ActorGroup {
 		members = append(members, GroupMember{Actor: lastPart(member.Actor), Count: member.Count})
 	}
 	return ActorGroup{
-		ID: group.ID, Title: label(group.Title, group.ID, group.TitlePresent), Description: group.Description, Side: group.Side,
-		Members: members, Workflows: referenceIDs(group.Workflows), Can: group.Can, Cannot: group.Cannot,
-		Risks: adaptRisks(group.Risks), Categories: group.Categories, Sources: group.Sources, ToValidate: group.ToValidate,
+		ID: group.ID, Title: label(group.Title, group.ID, group.TitlePresent), Description: group.Description, Tags: group.Tags,
+		Members: members, Workflows: referenceIDs(group.Workflows), Rights: group.Rights, Cannot: group.Cannot,
+		Risks: adaptRisks(group.Risks),
 	}
 }
 

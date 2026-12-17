@@ -14,7 +14,7 @@ import (
 // attachKinds are the root kinds that every record (hotspot, evidence,
 // decision) accepts in on. A field reference has the root kind of its element.
 var attachKinds = []string{
-	"actor", "bounded_context", "system", "team", "workflow",
+	"actor", "actor_group", "bounded_context", "system", "team", "workflow",
 	"event", "aggregate", "field_type",
 	"command", "readmodel", "screen", "processor",
 	"lifecycle", "state", "transition", "invalid_transition",

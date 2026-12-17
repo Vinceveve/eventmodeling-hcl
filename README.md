@@ -709,31 +709,34 @@ An actor is a role, not a person. One person can hold several roles. An
 so a model without them keeps its meaning. This is an extension of this tool:
 the specification does not have it yet.
 
-- `side`, `designated_by`, `holds`, and `summary` are texts.
-- `rights`, `cannot`, `categories`, `sources`, and `to_validate` are lists
-  of texts. No entry can be empty.
+- `designated_by` is a text. `tags` lists free labels, for example
+  `"side:client"`.
+- `rights` and `cannot` are lists of texts. No entry can be empty.
 - `also_acts_in` lists the workflows where the actor acts without a screen.
+  The language puts an actor only on a screen, so a workflow where the actor
+  acts with no screen of its own needs this list.
 - `may_also_be` and `must_not_also_be` list the actors that the same person
   may hold, or must not hold. An actor in both lists, an actor that names
   itself, or an actor twice in one list is error EM019.
 - Each `risk` block has a `description` and an optional `on`, the workflow
   where the risk occurs.
+- An open question about a role is a `hotspot` with `on = actor.<id>`, or
+  `on = actor_group.<id>` for a group.
 
 A top-level `actor_group` states actors that act together, for example a pair
-or a quorum. It has the same `side`, `cannot`, `categories`, `sources`,
-`to_validate`, and `risk` as an actor, `can` in place of `rights`, and
-`workflows` in place of `also_acts_in`. Each `member` block names an `actor`
-and an optional `count`: a whole number of at least 1, or a text such as
-`"N of M"`. The count is 1 when you omit it. A group without a member, or with
-one actor in two member blocks, is error EM019. Unknown workflows and actors
-are error EM102.
+or a quorum. It has `title`, `description`, `tags`, `rights`, `cannot`, and
+`risk` blocks as an actor has, and `workflows`, the workflows where the group
+acts. Each `member` block names an `actor` and an optional `count`: a whole
+number of at least 1, or a text such as `"N of M"`. The count is 1 when you
+omit it. A group without a member, or with one actor in two member blocks, is
+error EM019. Unknown workflows and actors are error EM102.
 
 ```hcl
 actor "link_signer" {
   title            = "Link signer"
+  tags             = ["side:client"]
   auth_required    = true
-  side             = "client"
-  summary          = "Signs the certificate request of the site link."
+  designated_by    = "The client, in the contract."
   rights           = ["Approves the request on the device."]
   cannot           = ["Open the link alone."]
   must_not_also_be = [actor.custodian]
@@ -747,6 +750,7 @@ actor "link_signer" {
 actor_group "two_link_signers" {
   title     = "The two link signers"
   workflows = [workflow.sign_request]
+  rights    = ["Open the link of the site."]
 
   member {
     actor = actor.link_signer

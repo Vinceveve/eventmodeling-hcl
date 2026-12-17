@@ -3,19 +3,14 @@
 actor "link_signer" {
   title            = "Link signer"
   description      = "Signs the request of the site link."
+  tags             = ["side:client"]
   auth_required    = true
-  side             = "client"
   designated_by    = "The client, in the contract."
-  holds            = "A hardware wallet."
-  summary          = "Signs the certificate request of the leaf."
   also_acts_in     = [workflow.open_link]
   rights           = ["Approves the request on the device."]
   cannot           = ["Open the link alone."]
   may_also_be      = [actor.client_admin]
   must_not_also_be = [actor.custodian]
-  categories       = ["The vendor enforces two signatures."]
-  sources          = ["ADR-0072"]
-  to_validate      = ["Can a link signer also make the request?"]
 
   risk {
     description = "Signs a fingerprint that it did not check."
@@ -39,9 +34,9 @@ actor "custodian" {
 
 actor_group "two_link_signers" {
   title     = "The two link signers"
-  side      = "client"
+  tags      = ["side:client"]
   workflows = [workflow.sign_request, workflow.open_link]
-  can       = ["Open the link of the site."]
+  rights    = ["Open the link of the site."]
   cannot    = ["Change the trust keys."]
 
   member {
@@ -61,6 +56,16 @@ actor_group "custodians" {
     actor = actor.custodian
     count = "N of M"
   }
+}
+
+hotspot "link_signer_is_custodian" {
+  question = "Can a link signer also be a custodian?"
+  on       = actor.link_signer
+}
+
+hotspot "custodians_count" {
+  question = "How many custodians make the quorum?"
+  on       = actor_group.custodians
 }
 
 bounded_context "site" {

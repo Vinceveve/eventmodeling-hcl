@@ -733,8 +733,6 @@ func labelOf(title, id string, present bool) string {
 // hasRoleData reports whether actor states any role data: data that the
 // interchange format cannot carry.
 func hasRoleData(actor model.Actor) bool {
-	return actor.Side != "" || actor.DesignatedBy != "" || actor.Holds != "" || actor.Summary != "" ||
-		len(actor.AlsoActsIn) > 0 || len(actor.Rights) > 0 || len(actor.Cannot) > 0 ||
-		len(actor.MayAlsoBe) > 0 || len(actor.MustNotAlsoBe) > 0 || len(actor.Risks) > 0 ||
-		len(actor.Categories) > 0 || len(actor.Sources) > 0 || len(actor.ToValidate) > 0
+	return len(actor.Tags) > 0 || actor.DesignatedBy != "" || len(actor.AlsoActsIn) > 0 || len(actor.Rights) > 0 ||
+		len(actor.Cannot) > 0 || len(actor.MayAlsoBe) > 0 || len(actor.MustNotAlsoBe) > 0 || len(actor.Risks) > 0
 }

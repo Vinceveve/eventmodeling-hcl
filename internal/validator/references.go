@@ -210,6 +210,8 @@ func (v *modelValidator) referenceExists(parts []string, workflowID string) bool
 		switch parts[0] {
 		case "actor":
 			return v.index.actors[parts[1]]
+		case "actor_group":
+			return v.index.actorGroups[parts[1]]
 		case "bounded_context":
 			return v.index.boundedContexts[parts[1]]
 		case "system":

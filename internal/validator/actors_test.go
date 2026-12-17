@@ -56,7 +56,9 @@ func TestValidateSource_RejectsInvalidActorRoleData(t *testing.T) {
 		{"actor twice in one list", "may_also_be = [actor.custodian, actor.custodian]", "EM019", "listed more than once in may_also_be"},
 		{"rights not a list", `rights = "Signs."`, "EM007", "rights must be a list of strings"},
 		{"empty right", `rights = [" "]`, "EM007", "every entry of rights must be a non-empty string"},
-		{"empty summary", `summary = ""`, "EM007", "summary must be a non-empty string"},
+		{"empty designated_by", `designated_by = ""`, "EM007", "designated_by must be a non-empty string"},
+		{"empty tag", `tags = [""]`, "EM007", "every entry of tags must be a non-empty string"},
+		{"removed attribute summary", `summary = "Signs."`, "", "Unsupported argument"},
 		{"risk on unknown workflow", "risk {\n    description = \"Signs blind.\"\n    on = workflow.missing\n  }", "EM102", "workflow.missing is not declared"},
 		{"risk without description", "risk {\n    on = workflow.sign_request\n  }", "", "Missing required argument"},
 		{"unknown attribute", `role = "signer"`, "", "Unsupported argument"},
@@ -87,14 +89,15 @@ func TestValidateSource_RejectsInvalidActorGroup(t *testing.T) {
 		{"fractional count", "member {\n    actor = actor.custodian\n    count = 1.5\n  }", "EM007", "count must be a whole number of at least 1"},
 		{"empty count", "member {\n    actor = actor.custodian\n    count = \"\"\n  }", "EM007", "count must be a whole number of at least 1"},
 		{"unknown workflow", "workflows = [workflow.missing]\n  member {\n    actor = actor.custodian\n  }", "EM102", "workflow.missing is not declared"},
-		{"empty can", "can = [\"\"]\n  member {\n    actor = actor.custodian\n  }", "EM007", "every entry of can must be a non-empty string"},
+		{"empty right", "rights = [\"\"]\n  member {\n    actor = actor.custodian\n  }", "EM007", "every entry of rights must be a non-empty string"},
+		{"removed attribute can", "can = [\"Opens.\"]\n  member {\n    actor = actor.custodian\n  }", "", "Unsupported argument"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			model := roleCatalog + "\nactor_group \"custodians\" {\n  " + test.block + "\n}\n"
 			diagnostics := validateModel(t, model)
 			requireDiagnostic(t, diagnostics, test.want)
-			if len(diagnosticsWithCode(diagnostics, test.code)) == 0 {
+			if test.code != "" && len(diagnosticsWithCode(diagnostics, test.code)) == 0 {
 				t.Fatalf("diagnostics = %#v, want code %s", diagnostics, test.code)
 			}
 		})
@@ -117,5 +120,29 @@ func TestValidateSource_RejectsDuplicateActorGroup(t *testing.T) {
 
 	if len(diagnosticsWithCode(diagnostics, "EM002")) != 1 {
 		t.Fatalf("diagnostics = %#v, want one EM002", diagnostics)
+	}
+}
+
+func TestValidateSource_AttachesHotspotsToActorsAndGroups(t *testing.T) {
+	group := "\nactor_group \"custodians\" {\n  member {\n    actor = actor.custodian\n  }\n}\n"
+	tests := []struct {
+		name, on, code string
+	}{
+		{"actor", "actor.custodian", ""},
+		{"actor group", "actor_group.custodians", ""},
+		{"unknown actor group", "actor_group.missing", "EM102"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			model := roleCatalog + group + "\nhotspot \"who\" {\n  question = \"Who?\"\n  on       = " + test.on + "\n}\n"
+			diagnostics := validateModel(t, model)
+			if test.code == "" {
+				requireNoErrors(t, diagnostics)
+				return
+			}
+			if len(diagnosticsWithCode(diagnostics, test.code)) == 0 {
+				t.Fatalf("diagnostics = %#v, want %s", diagnostics, test.code)
+			}
+		})
 	}
 }

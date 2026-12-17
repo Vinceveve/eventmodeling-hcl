@@ -71,30 +71,24 @@ type Model struct {
 	Edges           []Edge           `json:"edges,omitempty"`
 }
 
-// Actor is a role, not a person. Its role data is optional: the side it is
-// on, who designates it, what it holds, its rights and limits, its risks, and
-// the actors that one person may or must not also be. AlsoActsIn names
-// workflows where the actor acts without a screen of its own. Lists keep
-// their source order.
+// Actor is a role, not a person. Its role data is optional: who designates
+// it, its rights and limits, its risks, and the actors that one person may or
+// must not also be. AlsoActsIn names workflows where the actor acts without a
+// screen of its own. Lists keep their source order.
 type Actor struct {
 	ID            string   `json:"id"`
 	Title         string   `json:"title,omitempty"`
 	TitlePresent  bool     `json:"title_present,omitempty"`
 	AuthRequired  bool     `json:"auth_required"`
 	Description   string   `json:"description,omitempty"`
-	Side          string   `json:"side,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
 	DesignatedBy  string   `json:"designated_by,omitempty"`
-	Holds         string   `json:"holds,omitempty"`
-	Summary       string   `json:"summary,omitempty"`
 	AlsoActsIn    []string `json:"also_acts_in,omitempty"`
 	Rights        []string `json:"rights,omitempty"`
 	Cannot        []string `json:"cannot,omitempty"`
 	MayAlsoBe     []string `json:"may_also_be,omitempty"`
 	MustNotAlsoBe []string `json:"must_not_also_be,omitempty"`
 	Risks         []Risk   `json:"risks,omitempty"`
-	Categories    []string `json:"categories,omitempty"`
-	Sources       []string `json:"sources,omitempty"`
-	ToValidate    []string `json:"to_validate,omitempty"`
 }
 
 // Risk is one risk of an actor or an actor group. On is the workflow where it
@@ -112,15 +106,12 @@ type ActorGroup struct {
 	Title        string        `json:"title,omitempty"`
 	TitlePresent bool          `json:"title_present,omitempty"`
 	Description  string        `json:"description,omitempty"`
-	Side         string        `json:"side,omitempty"`
+	Tags         []string      `json:"tags,omitempty"`
 	Members      []GroupMember `json:"members"`
 	Workflows    []string      `json:"workflows,omitempty"`
-	Can          []string      `json:"can,omitempty"`
+	Rights       []string      `json:"rights,omitempty"`
 	Cannot       []string      `json:"cannot,omitempty"`
 	Risks        []Risk        `json:"risks,omitempty"`
-	Categories   []string      `json:"categories,omitempty"`
-	Sources      []string      `json:"sources,omitempty"`
-	ToValidate   []string      `json:"to_validate,omitempty"`
 }
 
 // GroupMember is one member of an actor group. Count is the source count as
@@ -559,13 +550,11 @@ func decodeActor(block *hcl.Block) Actor {
 	attributes := content.Attributes
 	return Actor{
 		ID: block.Labels[0], Title: stringValue(attributes["title"]), TitlePresent: attributes["title"] != nil,
-		AuthRequired: authRequired, Description: stringValue(attributes["description"]),
-		Side: stringValue(attributes["side"]), DesignatedBy: stringValue(attributes["designated_by"]),
-		Holds: stringValue(attributes["holds"]), Summary: stringValue(attributes["summary"]),
-		AlsoActsIn: traversalList(attributes["also_acts_in"]), Rights: stringList(attributes["rights"]), Cannot: stringList(attributes["cannot"]),
+		AuthRequired: authRequired, Description: stringValue(attributes["description"]), Tags: stringList(attributes["tags"]),
+		DesignatedBy: stringValue(attributes["designated_by"]), AlsoActsIn: traversalList(attributes["also_acts_in"]),
+		Rights: stringList(attributes["rights"]), Cannot: stringList(attributes["cannot"]),
 		MayAlsoBe: traversalList(attributes["may_also_be"]), MustNotAlsoBe: traversalList(attributes["must_not_also_be"]),
-		Risks: decodeRisks(content.Blocks), Categories: stringList(attributes["categories"]),
-		Sources: stringList(attributes["sources"]), ToValidate: stringList(attributes["to_validate"]),
+		Risks: decodeRisks(content.Blocks),
 	}
 }
 
@@ -574,10 +563,9 @@ func decodeActorGroup(block *hcl.Block) ActorGroup {
 	attributes := content.Attributes
 	group := ActorGroup{
 		ID: block.Labels[0], Title: stringValue(attributes["title"]), TitlePresent: attributes["title"] != nil,
-		Description: stringValue(attributes["description"]), Side: stringValue(attributes["side"]),
+		Description: stringValue(attributes["description"]), Tags: stringList(attributes["tags"]),
 		Members: []GroupMember{}, Workflows: traversalList(attributes["workflows"]),
-		Can: stringList(attributes["can"]), Cannot: stringList(attributes["cannot"]), Risks: decodeRisks(content.Blocks),
-		Categories: stringList(attributes["categories"]), Sources: stringList(attributes["sources"]), ToValidate: stringList(attributes["to_validate"]),
+		Rights: stringList(attributes["rights"]), Cannot: stringList(attributes["cannot"]), Risks: decodeRisks(content.Blocks),
 	}
 	for _, child := range content.Blocks {
 		if child.Type != "member" {

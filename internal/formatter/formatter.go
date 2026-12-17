@@ -96,12 +96,11 @@ func sortName(name string) string {
 }
 
 // roleRanks orders the role data of an actor and an actor_group after their
-// other attributes: the side and the people first, then where the role acts,
-// what it can and cannot do, the other roles, and the records last.
+// other attributes: who designates the role, where it acts, what it can and
+// cannot do, then the other roles.
 var roleRanks = map[string]int{
-	"side": 510, "designated_by": 511, "holds": 512, "summary": 513,
-	"also_acts_in": 514, "workflows": 514, "rights": 515, "can": 515, "cannot": 516,
-	"may_also_be": 517, "must_not_also_be": 518, "categories": 519, "sources": 520, "to_validate": 521,
+	"designated_by": 511, "also_acts_in": 514, "workflows": 514, "rights": 515, "cannot": 516,
+	"may_also_be": 517, "must_not_also_be": 518,
 }
 
 func attributeRank(blockType, name string) int {

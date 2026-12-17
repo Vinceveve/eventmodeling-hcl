@@ -317,7 +317,7 @@ The role data of an actor and the `actor_group` block add no top-level FR and no
 | Parent DP | Children that the actor roles add |
 | --- | --- |
 | DP1 Syntax | `ActorSchema` gains the role attributes and the `risk` block. `ActorGroupSchema`, `MemberSchema`, and `RiskSchema` are new. |
-| DP3 Validation | `validator/actors.go` checks the role data, the references to workflows and actors, and the groups (`EM019`). |
+| DP3 Validation | `validator/actors.go` checks the role data, the references to workflows and actors, and the groups (`EM019`). `validator/records.go` accepts `actor_group` as an attach target. |
 | DP4 Model | `Actor` gains the role data. `Model.ActorGroups` is a new collection in ID order. |
 | DP5 Output | The formatter orders the role data after the other attributes of `actor` and `actor_group`. The view model carries the role data and `actorGroups`. |
 | DP6.2 Diff | `internal/compare` compares actor groups after actors (change rule 23). |

@@ -33,19 +33,14 @@ type Actor struct {
 	Title         string   `json:"title"`
 	AuthRequired  bool     `json:"authRequired"`
 	Description   string   `json:"description,omitempty"`
-	Side          string   `json:"side,omitempty"`
+	Tags          []string `json:"tags,omitempty"`
 	DesignatedBy  string   `json:"designatedBy,omitempty"`
-	Holds         string   `json:"holds,omitempty"`
-	Summary       string   `json:"summary,omitempty"`
 	AlsoActsIn    []string `json:"alsoActsIn,omitempty"`
 	Rights        []string `json:"rights,omitempty"`
 	Cannot        []string `json:"cannot,omitempty"`
 	MayAlsoBe     []string `json:"mayAlsoBe,omitempty"`
 	MustNotAlsoBe []string `json:"mustNotAlsoBe,omitempty"`
 	Risks         []Risk   `json:"risks,omitempty"`
-	Categories    []string `json:"categories,omitempty"`
-	Sources       []string `json:"sources,omitempty"`
-	ToValidate    []string `json:"toValidate,omitempty"`
 }
 
 // Risk is one risk of an actor or an actor group. Workflow is the ID of the
@@ -60,15 +55,12 @@ type ActorGroup struct {
 	ID          string        `json:"id"`
 	Title       string        `json:"title"`
 	Description string        `json:"description,omitempty"`
-	Side        string        `json:"side,omitempty"`
+	Tags        []string      `json:"tags,omitempty"`
 	Members     []GroupMember `json:"members"`
 	Workflows   []string      `json:"workflows,omitempty"`
-	Can         []string      `json:"can,omitempty"`
+	Rights      []string      `json:"rights,omitempty"`
 	Cannot      []string      `json:"cannot,omitempty"`
 	Risks       []Risk        `json:"risks,omitempty"`
-	Categories  []string      `json:"categories,omitempty"`
-	Sources     []string      `json:"sources,omitempty"`
-	ToValidate  []string      `json:"toValidate,omitempty"`
 }
 
 // GroupMember is one member of an actor group: an actor ID and its count as

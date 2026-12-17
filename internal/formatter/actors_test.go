@@ -8,17 +8,16 @@ import (
 
 func TestFormat_OrdersActorRoleData(t *testing.T) {
 	source := []byte(`actor "link_signer" {
-  to_validate = ["Check it."]
   must_not_also_be = [actor.custodian]
   rights = ["Signs."]
   risk {
     on = workflow.sign_request
     description = "Signs blind."
   }
-  side = "client"
+  tags = ["side:client"]
   auth_required = true
   title = "Link signer"
-  summary = "Signs the request."
+  designated_by = "The client."
 }
 
 actor_group "pair" {
@@ -27,19 +26,18 @@ actor_group "pair" {
     count = 2
     actor = actor.link_signer
   }
-  can = ["Open the link."]
-  side = "client"
+  rights = ["Open the link."]
+  tags = ["side:client"]
   title = "The pair"
 }
 `)
 	const want = `actor "link_signer" {
   title            = "Link signer"
+  tags             = ["side:client"]
   auth_required    = true
-  side             = "client"
-  summary          = "Signs the request."
+  designated_by    = "The client."
   rights           = ["Signs."]
   must_not_also_be = [actor.custodian]
-  to_validate      = ["Check it."]
 
   risk {
     description = "Signs blind."
@@ -49,9 +47,9 @@ actor_group "pair" {
 
 actor_group "pair" {
   title     = "The pair"
-  side      = "client"
+  tags      = ["side:client"]
   workflows = [workflow.sign_request]
-  can       = ["Open the link."]
+  rights    = ["Open the link."]
 
   member {
     actor = actor.link_signer

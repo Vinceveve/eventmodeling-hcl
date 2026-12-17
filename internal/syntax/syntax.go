@@ -283,16 +283,15 @@ func ScenarioStepSchema() hcl.BodySchema {
 
 // ActorSchema is the schema of an actor block's body. An actor is a role, not
 // a person: besides its title it can state the role data of a roles book (who
-// designates it, what it holds, its rights and limits, its risks, and the
-// actors that one person may or must not also be). All role data is optional.
+// designates it, its rights and limits, its risks, the workflows where it acts
+// without a screen, and the actors that one person may or must not also be).
+// All role data is optional.
 func ActorSchema() hcl.BodySchema {
 	return hcl.BodySchema{
 		Attributes: []hcl.AttributeSchema{
-			{Name: "title"}, {Name: "auth_required", Required: true}, {Name: "description"},
-			{Name: "side"}, {Name: "designated_by"}, {Name: "holds"}, {Name: "summary"},
-			{Name: "also_acts_in"}, {Name: "rights"}, {Name: "cannot"},
+			{Name: "title"}, {Name: "auth_required", Required: true}, {Name: "description"}, {Name: "tags"},
+			{Name: "designated_by"}, {Name: "also_acts_in"}, {Name: "rights"}, {Name: "cannot"},
 			{Name: "may_also_be"}, {Name: "must_not_also_be"},
-			{Name: "categories"}, {Name: "sources"}, {Name: "to_validate"},
 		},
 		Blocks: []hcl.BlockHeaderSchema{{Type: "risk"}},
 	}
@@ -309,8 +308,8 @@ func RiskSchema() hcl.BodySchema {
 func ActorGroupSchema() hcl.BodySchema {
 	return hcl.BodySchema{
 		Attributes: []hcl.AttributeSchema{
-			{Name: "title"}, {Name: "description"}, {Name: "side"}, {Name: "workflows"},
-			{Name: "can"}, {Name: "cannot"}, {Name: "categories"}, {Name: "sources"}, {Name: "to_validate"},
+			{Name: "title"}, {Name: "description"}, {Name: "tags"}, {Name: "workflows"},
+			{Name: "rights"}, {Name: "cannot"},
 		},
 		Blocks: []hcl.BlockHeaderSchema{{Type: "member"}, {Type: "risk"}},
 	}

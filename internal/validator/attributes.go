@@ -144,11 +144,11 @@ func scenarioStepRule(name string) (attributeRule, bool) {
 
 func actorRule(name string) (attributeRule, bool) {
 	switch name {
-	case "title", "description", "side", "designated_by", "holds", "summary":
+	case "title", "description", "designated_by":
 		return attributeRule{kind: stringValue}, true
 	case "auth_required":
 		return attributeRule{kind: boolValue}, true
-	case "rights", "cannot", "categories", "sources", "to_validate":
+	case "tags", "rights", "cannot":
 		return attributeRule{kind: stringListValue}, true
 	case "also_acts_in", "may_also_be", "must_not_also_be":
 		return attributeRule{reference: true}, true
@@ -158,9 +158,9 @@ func actorRule(name string) (attributeRule, bool) {
 
 func actorGroupRule(name string) (attributeRule, bool) {
 	switch name {
-	case "title", "description", "side":
+	case "title", "description":
 		return attributeRule{kind: stringValue}, true
-	case "can", "cannot", "categories", "sources", "to_validate":
+	case "tags", "rights", "cannot":
 		return attributeRule{kind: stringListValue}, true
 	case "workflows":
 		return attributeRule{reference: true}, true
