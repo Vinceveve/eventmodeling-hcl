@@ -165,14 +165,14 @@
       (pr && pr.length ? seg("tl-presets", "Audience", pr.map((p, i) => [i, E.esc(p.name)]), S.preset) : "") +
       '<div class="tl-grp"><span class="tl-lbl">Actor</span><select id="tl-actor" aria-label="Go to an actor"><option value="">All actors</option>' + D.actors.map(a => "<option" + (a === S.actor ? " selected" : "") + ">" + E.esc(a) + "</option>").join("") + '</select><button class="tl-tg" id="tl-iso" aria-pressed="' + S.iso + '"' + (S.actor ? "" : " disabled") + ">Only this actor</button></div>" +
       seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l) +
-      seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"], ["security", "Security"]], S.f) +
+      seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"]].concat(D.tot.s ? [["security", "Security"]] : []), S.f) +
       seg("tl-zoom", "Zoom", [["out", "−"], [2, "Slices"], [3, "Detail"], ["in", "+"]], S.st);
     const sw = (f, l, r) => '<span><i class="sw" style="background:' + f + ";border:1.5px solid " + l + ";" + (r || "") + '"></i>';
     host.querySelector(".tl-legend").innerHTML = sw("linear-gradient(var(--command-fill) 50%,var(--event-fill) 50%)", "var(--command-line)") + "Command, then event</span>" +
       sw("var(--proc-fill)", "var(--proc-line)", "border-radius:99px") + "Automation</span>" + sw("var(--read-fill)", "var(--read-line)") + "Read model</span>" +
       sw("var(--external-event-fill)", "var(--external-event-line)") + "External system</span>" +
       ["done", "in_progress", "planned"].map(k => '<span class="status" style="--sc:' + hue(k) + '"><span class="sd"></span>' + E.esc(E.STATUS_LABEL[k] || k) + "</span>").join("") +
-      '<span><b class="tl-mk" style="background:var(--hot-fill);border:1.5px solid var(--hot-line);color:var(--hot-ink)">?</b>Open question (' + D.tot.q + ')</span><span><b class="tl-mk" style="background:var(--ink)">' + SHIELD.replace("<svg", '<svg style="width:8px;height:8px;fill:var(--panel)"') + "</b>Security stake (" + D.tot.s + ")</span>";
+      '<span><b class="tl-mk" style="background:var(--hot-fill);border:1.5px solid var(--hot-line);color:var(--hot-ink)">?</b>Open question (' + D.tot.q + ')</span>' + (D.tot.s ? '<span><b class="tl-mk" style="background:var(--ink)">' + SHIELD.replace("<svg", '<svg style="width:8px;height:8px;fill:var(--panel)"') + "</b>Security stake (" + D.tot.s + ")</span>" : "");
   }
 
   /* ---- selection bar ---- */

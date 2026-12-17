@@ -11,7 +11,8 @@
   const M = E.FULL_MODEL;
   const NONE = "__none";
   const SHIELD = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0 1.5 2.6v4.7c0 4 2.7 7 6.5 8.7 3.8-1.7 6.5-4.7 6.5-8.7V2.6z"/></svg>';
-  const SIDES = [["client", "Client"], ["ledger", "Ledger"], ["thales", "Thales"]];
+  const KNOWN_SIDES = ["client", "ledger", "thales"];
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
   let host, T, built = false, selected = null, query = "", openRow = null, shared = new Set();
 
   const actorOf = info => info.actorId || NONE;
@@ -60,10 +61,11 @@
   function home(){
     const q = query.trim().toLowerCase(), ok = t => !q || String(t).toLowerCase().includes(q);
     const all = order().filter(a => ok(title(a)) || ok(((M.actors || {})[a] || {}).description));
-    const sections = SIDES.map(([k, label]) => [label, all.filter(a => a !== NONE && sideOf(a) === k)])
-      .concat([["Other", all.filter(a => a === NONE || !SIDES.some(([k]) => sideOf(a) === k))]]).filter(([, l]) => l.length);
+    const sides = [...new Set(order().map(sideOf).filter(Boolean))].sort((a, b) => { const i = KNOWN_SIDES.indexOf(a), j = KNOWN_SIDES.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j); });
+    const sections = sides.map(k => [cap(k), all.filter(a => a !== NONE && sideOf(a) === k)])
+      .concat([[sides.length ? "Other" : "Actors", all.filter(a => a === NONE || !sideOf(a))]]).filter(([, l]) => l.length);
     const gs = groups().filter(g => ok(g.title) || (g.members || []).some(m => ok(title(m.actor))));
-    return '<header class="ac-home"><h1>Who does what</h1><p class="ac-intro">' + order().filter(a => a !== NONE).length + " actors and " + groups().length + " groups. Pick one to follow its journey, slice by slice, in story order.</p>" + (T.cfg && T.cfg.intro ? '<p class="ac-intro ac-lead">' + E.esc(T.cfg.intro) + "</p>" : "") +
+    return '<header class="ac-home"><h1>Who does what</h1><p class="ac-intro">' + order().filter(a => a !== NONE).length + (order().filter(a => a !== NONE).length === 1 ? " actor" : " actors") + (groups().length ? " and " + groups().length + (groups().length === 1 ? " group" : " groups") : "") + ". Pick one to follow its journey, slice by slice, in story order.</p>" + (T.cfg && T.cfg.intro ? '<p class="ac-intro ac-lead">' + E.esc(T.cfg.intro) + "</p>" : "") +
       '<input class="ac-search" type="search" placeholder="Find an actor" aria-label="Find an actor" value="' + E.esc(query) + '"></header>' +
       sections.map(([label, ids]) => '<section class="ac-sec"><h2>' + label + '</h2><div class="ac-grid">' + ids.map(a => card(a, idsOfActor(a), title(a), a === NONE ? "Automations and system facts: no screen gives them to an actor." : firstSentence(((M.actors || {})[a] || {}).description), "#actor/" + encodeURIComponent(a))).join("") + "</div></section>").join("") +
       (gs.length ? '<section class="ac-sec"><h2>Groups</h2><p class="ac-note">Pairs and quorums: people who act together, or who must be different people.</p><div class="ac-grid">' + gs.map(g => card(g.id, idsOfGroup(g), g.title, (g.members || []).map(m => title(m.actor) + (m.count ? " (" + m.count + ")" : "")).join(", "), "#actor/" + encodeURIComponent(g.id))).join("") + "</div></section>" : "") +
@@ -89,7 +91,7 @@
     }
     return h + "</li>";
   }
-  const nice = t => { const s = String(t).replace(/^side:/, "").replace(/-/g, " "); return /^side:/.test(t) ? s.charAt(0).toUpperCase() + s.slice(1) + " side" : s.charAt(0).toUpperCase() + s.slice(1); };
+  const nice = t => { const s = String(t).replace(/^side:/, "").replace(/-/g, " "); return /^side:/.test(t) ? cap(s) + " side" : cap(s); };
   const roleQuestions = id => (M.hotspots || []).filter(h => h.status !== "resolved" && (h.target === "actor." + id || h.target === "actor_group." + id));
   function detail(id){
     const g = groupById(id), a = (M.actors || {})[id];
