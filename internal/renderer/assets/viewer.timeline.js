@@ -98,7 +98,7 @@
   }
 
   /* ---- layout ---- */
-  const HDR = () => S.st === 1 ? 262 : 122;
+  const HDR = () => 122;
   const lanes = () => S.st === 1 ? [] : S.iso && S.actor ? [S.actor] : S.l === "none" ? [] : S.l === "team" ? [...new Set(D.chapters.flatMap(ch => ch.slices.map(id => D.info[id].team)))] : D.actors;
   const laneOf = i => S.iso && S.actor ? i.actor : S.l === "team" ? i.team : i.actor;
   function computeLayout(){
@@ -126,8 +126,30 @@
     if(S.st === 1){ const step = (p.w - 8) / Math.max(1, p.n); return {left:p.x + 4 + i * step, top, w:Math.max(2, step - 1.5), h:LY.th}; }
     return {left:p.x + (CW[S.st] - TILE[S.st].w) / 2 + i * CW[S.st], top, w:TILE[S.st].w, h:TILE[S.st].h};
   }
+  const chDim = ch => (S.f === "questions" && !chQ(ch)) || (S.f === "security" && !chS(ch)) || (S.actor && !ch.slices.some(id => D.info[id].actor === S.actor));
+  const sum = chs => { const r = {n:0, done:0, in_progress:0, planned:0, other:0, q:0, s:0}; chs.forEach(c => { const k = counts(c); r.n += c.slices.length; r.done += k.done; r.in_progress += k.in_progress; r.planned += k.planned; r.other += k.other; r.q += chQ(c); r.s += chS(c); }); return r; };
+  const bar = (r, cls) => { const t = Math.max(1, r.n); return '<div class="' + (cls || "tl-pb") + '" aria-hidden="true">' + [["done", r.done], ["in_progress", r.in_progress], ["planned", r.planned], ["informational", r.other]].map(([k, v]) => '<i style="width:' + v / t * 100 + '%;background:' + hue(k) + '"></i>').join("") + "</div>"; };
+  const mk = r => (r.q ? '<span class="tl-bd q" title="Open questions">? ' + r.q + "</span>" : "") + (r.s ? '<span class="tl-bd s" title="Slices with a security stake">' + SHIELD + r.s + "</span>" : "");
+  // Overview: the steps of the story as panels, the chapters of each as rows. It fits the screen: no sideways scrolling.
+  function buildOverview(){
+    sc.className = "tl-sc tl-st1";
+    sheet.style.width = "";
+    frame.style.flex = ""; frame.style.height = "";
+    const panels = D.groups.map(g => {
+      const chs = g.chapters.map(id => D.byId.get(id)).filter(Boolean); if(!chs.length) return "";
+      const a = sum(chs);
+      return '<section class="tl-pn" style="grid-column:span ' + Math.max(2, Math.min(5, chs.length + 1)) + '"><header><div class="tl-pt">' + E.esc(g.title) + '</div><div class="tl-ps">' + E.esc(g.subtitle || "") + "</div></header>" +
+        (g.summary ? '<p class="tl-sum">' + E.esc(g.summary) + "</p>" : "") + bar(a, "tl-pb big") +
+        '<div class="tl-pst">' + a.n + " slices · " + a.done + " done · " + a.in_progress + " in progress · " + a.planned + " planned</div>" +
+        '<div class="tl-bds">' + mk(a) + "</div>" +
+        '<ol class="tl-rows">' + chs.map(c => '<li><button class="tl-row' + (S.selCh === c.id ? " on" : "") + (chDim(c) ? " dim" : "") + '" data-ch="' + E.esc(c.id) + '"><span class="n">' + (c.ui ? "" : c.n) + '</span><span class="t">' + E.esc(c.title) + "</span>" + bar(sum([c]), "tl-pb mini") + "<span class=\"m\">" + mk(sum([c])) + "</span></button></li>").join("") + "</ol></section>";
+    }).join("");
+    sheet.innerHTML = '<div class="tl-ov" style="grid-template-columns:repeat(' + D.groups.reduce((a, g) => a + Math.max(2, Math.min(5, g.chapters.length + 1)), 0) + ',minmax(0,1fr))">' + panels + "</div>";
+  }
   function build(){
     LY = computeLayout();
+    if(S.st === 1){ buildOverview(); return; }
+    frame.style.flex = ""; frame.style.height = "";
     const {L, rw, W, H, row} = LY;
     sc.className = "tl-sc tl-st" + S.st;
     let h = "";
@@ -148,8 +170,7 @@
       });
     });
     const hh = HDR(), card = S.st === 1;
-    const chDim = ch => (S.f === "questions" && !chQ(ch)) || (S.f === "security" && !chS(ch)) || (S.actor && !ch.slices.some(id => D.info[id].actor === S.actor));
-    frame.style.flex = card ? "none" : ""; frame.style.height = card ? (hh + 2) + "px" : "";
+
     const hdr = '<div class="tl-hdr" style="height:' + hh + "px;width:" + (rw + W) + 'px">' + (rw ? '<div class="tl-corner" style="height:' + (hh - 1) + "px;width:" + rw + 'px">' + (S.l === "team" ? "Team" : "Actor") + "</div>" : "") +
       LY.groups.map(g => '<div class="tl-p" style="left:' + (rw + g.x) + "px;width:" + g.w + 'px">' + E.esc(g.title) + "<span>" + E.esc(g.subtitle || "") + "</span></div>").join("") +
       D.chapters.map(ch => { const p = LY.pos[ch.id]; if(!p) return "";
@@ -199,7 +220,7 @@
   }
 
   /* ---- zoom and moves ---- */
-  function setStop(n, cx){ n = Math.max(1, Math.min(3, n)); if(n === S.st) return; S.st = n; chrome(); rebuild(cx); }
+  function setStop(n, cx){ n = Math.max(1, Math.min(3, n)); if(n === S.st) return; const was = S.st; S.st = n; chrome(); rebuild(cx); if(was === 1 && S.selCh) scrollToChapter(S.selCh, false); }
   function scrollToChapter(id, smooth){ const p = LY.pos[id]; if(p) sc.scrollTo({left:Math.max(0, p.x), behavior:smooth ? "smooth" : "auto"}); }
   function reveal(id){
     if(S.st === 1){ S.st = 2; chrome(); build(); }
@@ -270,6 +291,7 @@
   /* ---- events ---- */
   function wire(){
     let moved = false, drag = null, acc = 0, last = 0;
+    sc.addEventListener("mousedown", e => { if(e.button === 0 && !(e.target.closest && e.target.closest("select,input,textarea"))) e.preventDefault(); });
     sc.addEventListener("pointerdown", e => { if(e.pointerType !== "mouse" || e.button !== 0) return; drag = {x:e.clientX, y:e.clientY, l:sc.scrollLeft, t:sc.scrollTop}; moved = false; });
     window.addEventListener("pointermove", e => { if(!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if(!moved && Math.hypot(dx, dy) < 5) return; moved = true; sc.classList.add("pan"); sc.scrollLeft = drag.l - dx; sc.scrollTop = drag.t - dy; });
     window.addEventListener("pointerup", () => { drag = null; sc.classList.remove("pan"); });
@@ -281,7 +303,7 @@
     host.addEventListener("click", e => {
       const b = e.target.closest("button, a"); if(!b) return;
       if(b.dataset.s){ select(b.dataset.s); return; }
-      if(b.dataset.ch){ S.sel = null; S.selCh = b.dataset.ch; sc.querySelectorAll(".tl-t.sel").forEach(t => t.classList.remove("sel")); summary(); return; }
+      if(b.dataset.ch){ S.sel = null; S.selCh = b.dataset.ch; sc.querySelectorAll(".tl-t.sel").forEach(t => t.classList.remove("sel")); sc.querySelectorAll(".tl-row").forEach(r => r.classList.toggle("on", r.dataset.ch === b.dataset.ch)); summary(); persist(); return; }
       if(b.dataset.lane !== undefined){ setActor(S.actor === b.dataset.lane ? "" : b.dataset.lane, false); return; }
       if(b.dataset.actor){ setActor(b.dataset.actor, true); return; }
       if(b.dataset.open){ E.openSliceDetail(D.info[b.dataset.open].slice, "timeline"); return; }
@@ -300,6 +322,7 @@
     host.addEventListener("change", e => { if(e.target.id === "tl-actor") setActor(e.target.value, true); });
     sc.addEventListener("dblclick", e => {
       const t = e.target.closest(".tl-t"); if(t){ openBoard(t.dataset.s); return; }
+      const row = e.target.closest(".tl-row"); if(row){ S.selCh = row.dataset.ch; S.sel = null; S.st = 2; chrome(); build(); scrollToChapter(row.dataset.ch, false); persist(); return; }
       const h = e.target.closest(".tl-c"); if(h){ S.st = 3; chrome(); build(); scrollToChapter(h.dataset.ch, false); }
     });
     document.addEventListener("keydown", e => {
