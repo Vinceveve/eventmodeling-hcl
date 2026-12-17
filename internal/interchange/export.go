@@ -22,9 +22,15 @@ func Export(m *model.Model) (*Document, []string, error) {
 		if actor.Description != "" {
 			e.warn("actor.%s description has no interchange equivalent and was not exported", actor.ID)
 		}
+		if hasRoleData(actor) {
+			e.warn("actor.%s role data has no interchange equivalent and was not exported", actor.ID)
+		}
 		if slug(labelOf(actor.Title, actor.ID, actor.TitlePresent), "actor") != actor.ID {
 			e.warn("actor.%s label cannot be carried by the JSON actor name; importing regenerates it from %q", actor.ID, labelOf(actor.Title, actor.ID, actor.TitlePresent))
 		}
+	}
+	for _, group := range m.ActorGroups {
+		e.warn("actor_group.%s has no interchange equivalent and was not exported", group.ID)
 	}
 	translations := map[string]bool{}
 	for _, edge := range m.Edges {
@@ -722,4 +728,13 @@ func labelOf(title, id string, present bool) string {
 		return title
 	}
 	return id
+}
+
+// hasRoleData reports whether actor states any role data: data that the
+// interchange format cannot carry.
+func hasRoleData(actor model.Actor) bool {
+	return actor.Side != "" || actor.DesignatedBy != "" || actor.Holds != "" || actor.Summary != "" ||
+		len(actor.AlsoActsIn) > 0 || len(actor.Rights) > 0 || len(actor.Cannot) > 0 ||
+		len(actor.MayAlsoBe) > 0 || len(actor.MustNotAlsoBe) > 0 || len(actor.Risks) > 0 ||
+		len(actor.Categories) > 0 || len(actor.Sources) > 0 || len(actor.ToValidate) > 0
 }

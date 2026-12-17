@@ -150,6 +150,7 @@ func ModelSchema() hcl.BodySchema {
 		{Type: "board"},
 		{Type: "bounded_context", LabelNames: []string{"id"}},
 		{Type: "actor", LabelNames: []string{"id"}},
+		{Type: "actor_group", LabelNames: []string{"id"}},
 		{Type: "team", LabelNames: []string{"id"}},
 		{Type: "system", LabelNames: []string{"id"}},
 		{Type: "chapter", LabelNames: []string{"id"}},
@@ -280,9 +281,45 @@ func ScenarioStepSchema() hcl.BodySchema {
 	}
 }
 
-// ActorSchema is the schema of an actor block's body.
+// ActorSchema is the schema of an actor block's body. An actor is a role, not
+// a person: besides its title it can state the role data of a roles book (who
+// designates it, what it holds, its rights and limits, its risks, and the
+// actors that one person may or must not also be). All role data is optional.
 func ActorSchema() hcl.BodySchema {
-	return hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "title"}, {Name: "auth_required", Required: true}, {Name: "description"}}}
+	return hcl.BodySchema{
+		Attributes: []hcl.AttributeSchema{
+			{Name: "title"}, {Name: "auth_required", Required: true}, {Name: "description"},
+			{Name: "side"}, {Name: "designated_by"}, {Name: "holds"}, {Name: "summary"},
+			{Name: "also_acts_in"}, {Name: "rights"}, {Name: "cannot"},
+			{Name: "may_also_be"}, {Name: "must_not_also_be"},
+			{Name: "categories"}, {Name: "sources"}, {Name: "to_validate"},
+		},
+		Blocks: []hcl.BlockHeaderSchema{{Type: "risk"}},
+	}
+}
+
+// RiskSchema is the schema of a risk block's body in an actor or an
+// actor_group. on optionally names the workflow where the risk occurs.
+func RiskSchema() hcl.BodySchema {
+	return hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "description", Required: true}, {Name: "on"}}}
+}
+
+// ActorGroupSchema is the schema of an actor_group block's body: actors that
+// act together, such as a pair or a quorum.
+func ActorGroupSchema() hcl.BodySchema {
+	return hcl.BodySchema{
+		Attributes: []hcl.AttributeSchema{
+			{Name: "title"}, {Name: "description"}, {Name: "side"}, {Name: "workflows"},
+			{Name: "can"}, {Name: "cannot"}, {Name: "categories"}, {Name: "sources"}, {Name: "to_validate"},
+		},
+		Blocks: []hcl.BlockHeaderSchema{{Type: "member"}, {Type: "risk"}},
+	}
+}
+
+// MemberSchema is the schema of a member block's body in an actor_group.
+// count is a whole number, or a text such as "N of M"; it is 1 when omitted.
+func MemberSchema() hcl.BodySchema {
+	return hcl.BodySchema{Attributes: []hcl.AttributeSchema{{Name: "actor", Required: true}, {Name: "count"}}}
 }
 
 // OwnerSchema is the schema of a team/system block's body. kind selects the

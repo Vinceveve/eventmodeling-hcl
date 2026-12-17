@@ -97,6 +97,7 @@ type eventFacts struct {
 
 type modelIndex struct {
 	actors           map[string]bool
+	actorGroups      map[string]bool
 	aggregates       map[string]bool
 	boundedContexts  map[string]bool
 	catalogEvents    map[string]bool
@@ -154,6 +155,8 @@ func validateBody(document *source.Document) hcl.Diagnostics {
 			diagnostics = append(diagnostics, validator.validateBoundedContext(block)...)
 		case "actor":
 			diagnostics = append(diagnostics, validator.validateActor(block)...)
+		case "actor_group":
+			diagnostics = append(diagnostics, validator.validateActorGroup(block)...)
 		case "team", "system":
 			diagnostics = append(diagnostics, validator.validateOwner(block)...)
 		case "chapter":

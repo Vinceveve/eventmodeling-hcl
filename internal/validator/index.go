@@ -16,6 +16,7 @@ var modelIdentifier = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 func buildIndex(document *source.Document) (modelIndex, hcl.Diagnostics) {
 	index := modelIndex{
 		actors:           map[string]bool{},
+		actorGroups:      map[string]bool{},
 		aggregates:       map[string]bool{},
 		boundedContexts:  map[string]bool{},
 		catalogEvents:    map[string]bool{},
@@ -47,6 +48,8 @@ func buildIndex(document *source.Document) (modelIndex, hcl.Diagnostics) {
 			diagnostics = append(diagnostics, index.addBoundedContext(block)...)
 		case "actor":
 			diagnostics = append(diagnostics, index.addNamedSymbol(index.actors, block, "actor")...)
+		case "actor_group":
+			diagnostics = append(diagnostics, index.addNamedSymbol(index.actorGroups, block, "actor_group")...)
 		case "team":
 			diagnostics = append(diagnostics, index.addNamedSymbol(index.teams, block, "team")...)
 		case "system":

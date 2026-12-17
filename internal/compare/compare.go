@@ -48,13 +48,14 @@ func (c Change) Label() string {
 }
 
 // Models returns the changes from base to head. The order follows the unit
-// kinds (actor, team, system, bounded_context, event, aggregate, field_type,
+// kinds (actor, actor_group, team, system, bounded_context, event, aggregate, field_type,
 // workflow, chapter, hotspot, lifecycle, evidence_source, evidence, decision,
 // board), then the byte order of the identity inside one kind. Identical
 // models give an empty, non-nil slice.
 func Models(base, head *model.Model) []Change {
 	changes := []Change{}
 	changes = append(changes, units(base.Actors, head.Actors, actorUnit, nil)...)
+	changes = append(changes, units(base.ActorGroups, head.ActorGroups, actorGroupUnit, nil)...)
 	for _, kind := range []string{"team", "system"} {
 		changes = append(changes, units(owners(base, kind), owners(head, kind), ownerUnit, nil)...)
 	}
@@ -131,6 +132,11 @@ func keyed[T any](items []T, identify identity[T]) map[string]T {
 func actorUnit(actor model.Actor) (Change, string) {
 	address := source.Address{Kind: "actor", ID: actor.ID}
 	return Change{Kind: "actor", ID: actor.ID, Address: address.String()}, actor.ID
+}
+
+func actorGroupUnit(group model.ActorGroup) (Change, string) {
+	address := source.Address{Kind: "actor_group", ID: group.ID}
+	return Change{Kind: "actor_group", ID: group.ID, Address: address.String()}, group.ID
 }
 
 func ownerUnit(owner model.Owner) (Change, string) {

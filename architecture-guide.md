@@ -310,6 +310,21 @@ Inside DP3, the new rules form four children. FR3.A is the scenario facts, FR3.B
 
 The matrix is lower triangular. RFC 0007 section 6.3 gives the one influence across the children: record attach targets read the lifecycle declarations and the field declarations. A rename or a removal of a state, a transition, or a field breaks each record that names it (`EM102`). The repair is a rename of the reference, as for every other identity. No scenario rule reads a lifecycle, and no lifecycle rule reads `identity` or the flow edges.
 
+## Actor roles in the pipeline
+
+The role data of an actor and the `actor_group` block add no top-level FR and no top-level DP. Each part is a child of an existing DP, as the method facts are.
+
+| Parent DP | Children that the actor roles add |
+| --- | --- |
+| DP1 Syntax | `ActorSchema` gains the role attributes and the `risk` block. `ActorGroupSchema`, `MemberSchema`, and `RiskSchema` are new. |
+| DP3 Validation | `validator/actors.go` checks the role data, the references to workflows and actors, and the groups (`EM019`). |
+| DP4 Model | `Actor` gains the role data. `Model.ActorGroups` is a new collection in ID order. |
+| DP5 Output | The formatter orders the role data after the other attributes of `actor` and `actor_group`. The view model carries the role data and `actorGroups`. |
+| DP6.2 Diff | `internal/compare` compares actor groups after actors (change rule 23). |
+| DP7 Interchange | Export warnings for each actor with role data and for each actor group. |
+
+The role data is not in the specification yet. Change rule 1 asks for a specification change first: the matching proposal for the specification repository is open work.
+
 ## Requirements for the agent skills
 
 The agent skills `event-modeling` and `event-modeling-hcl` moved to the plugin `emhcl-skills` in [emhcl-plugin](https://github.com/event-modeling-hcl/emhcl-plugin). That repository owns their need N7, the requirement FR10, its child requirements, and their design matrix. Its `scripts/sync-upstream.sh --check`, with `EMHCL` set to a binary, compares the `spec_version` of `event-modeling-hcl` with `emhcl version --format json`.

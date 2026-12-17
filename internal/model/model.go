@@ -56,6 +56,7 @@ const (
 // the same workflows by ID.
 type Model struct {
 	Actors          []Actor          `json:"actors,omitempty"`
+	ActorGroups     []ActorGroup     `json:"actor_groups,omitempty"`
 	Owners          []Owner          `json:"owners,omitempty"`
 	Contexts        []Context        `json:"contexts,omitempty"`
 	Board           []string         `json:"board,omitempty"`
@@ -70,12 +71,64 @@ type Model struct {
 	Edges           []Edge           `json:"edges,omitempty"`
 }
 
+// Actor is a role, not a person. Its role data is optional: the side it is
+// on, who designates it, what it holds, its rights and limits, its risks, and
+// the actors that one person may or must not also be. AlsoActsIn names
+// workflows where the actor acts without a screen of its own. Lists keep
+// their source order.
 type Actor struct {
-	ID           string `json:"id"`
-	Title        string `json:"title,omitempty"`
-	TitlePresent bool   `json:"title_present,omitempty"`
-	AuthRequired bool   `json:"auth_required"`
-	Description  string `json:"description,omitempty"`
+	ID            string   `json:"id"`
+	Title         string   `json:"title,omitempty"`
+	TitlePresent  bool     `json:"title_present,omitempty"`
+	AuthRequired  bool     `json:"auth_required"`
+	Description   string   `json:"description,omitempty"`
+	Side          string   `json:"side,omitempty"`
+	DesignatedBy  string   `json:"designated_by,omitempty"`
+	Holds         string   `json:"holds,omitempty"`
+	Summary       string   `json:"summary,omitempty"`
+	AlsoActsIn    []string `json:"also_acts_in,omitempty"`
+	Rights        []string `json:"rights,omitempty"`
+	Cannot        []string `json:"cannot,omitempty"`
+	MayAlsoBe     []string `json:"may_also_be,omitempty"`
+	MustNotAlsoBe []string `json:"must_not_also_be,omitempty"`
+	Risks         []Risk   `json:"risks,omitempty"`
+	Categories    []string `json:"categories,omitempty"`
+	Sources       []string `json:"sources,omitempty"`
+	ToValidate    []string `json:"to_validate,omitempty"`
+}
+
+// Risk is one risk of an actor or an actor group. On is the workflow where it
+// occurs, when the source names one.
+type Risk struct {
+	Description string `json:"description"`
+	On          string `json:"on,omitempty"`
+}
+
+// ActorGroup is actors that act together, such as a pair or a quorum.
+// Workflows are the workflows where the group acts. Members and lists keep
+// their source order.
+type ActorGroup struct {
+	ID           string        `json:"id"`
+	Title        string        `json:"title,omitempty"`
+	TitlePresent bool          `json:"title_present,omitempty"`
+	Description  string        `json:"description,omitempty"`
+	Side         string        `json:"side,omitempty"`
+	Members      []GroupMember `json:"members"`
+	Workflows    []string      `json:"workflows,omitempty"`
+	Can          []string      `json:"can,omitempty"`
+	Cannot       []string      `json:"cannot,omitempty"`
+	Risks        []Risk        `json:"risks,omitempty"`
+	Categories   []string      `json:"categories,omitempty"`
+	Sources      []string      `json:"sources,omitempty"`
+	ToValidate   []string      `json:"to_validate,omitempty"`
+}
+
+// GroupMember is one member of an actor group. Count is the source count as
+// text: a whole number such as "2", or a text such as "N of M". It is "1"
+// when the source omits it.
+type GroupMember struct {
+	Actor string `json:"actor"`
+	Count string `json:"count"`
 }
 
 type Owner struct {
@@ -387,6 +440,8 @@ func Build(doc *validator.ValidatedDocument) *Model {
 		switch block.Type {
 		case "actor":
 			model.Actors = append(model.Actors, decodeActor(block))
+		case "actor_group":
+			model.ActorGroups = append(model.ActorGroups, decodeActorGroup(block))
 		case "team", "system":
 			model.Owners = append(model.Owners, decodeOwner(block))
 		case "bounded_context":
@@ -408,6 +463,7 @@ func Build(doc *validator.ValidatedDocument) *Model {
 		}
 	}
 	slices.SortFunc(model.Actors, func(a, b Actor) int { return cmp.Compare(a.ID, b.ID) })
+	slices.SortFunc(model.ActorGroups, func(a, b ActorGroup) int { return cmp.Compare(a.ID, b.ID) })
 	slices.SortFunc(model.Owners, func(a, b Owner) int { return cmp.Compare(a.Kind+"."+a.ID, b.Kind+"."+b.ID) })
 	slices.SortFunc(model.Contexts, func(a, b Context) int { return cmp.Compare(a.ID, b.ID) })
 	slices.SortFunc(model.Chapters, func(a, b Chapter) int { return cmp.Compare(a.ID, b.ID) })
@@ -500,7 +556,69 @@ func fromExternalContext(reference string, external map[string]bool) bool {
 func decodeActor(block *hcl.Block) Actor {
 	content, _ := syntax.Content(block.Body, syntax.ActorSchema())
 	authRequired, _ := boolValue(content.Attributes["auth_required"])
-	return Actor{ID: block.Labels[0], Title: stringValue(content.Attributes["title"]), TitlePresent: content.Attributes["title"] != nil, AuthRequired: authRequired, Description: stringValue(content.Attributes["description"])}
+	attributes := content.Attributes
+	return Actor{
+		ID: block.Labels[0], Title: stringValue(attributes["title"]), TitlePresent: attributes["title"] != nil,
+		AuthRequired: authRequired, Description: stringValue(attributes["description"]),
+		Side: stringValue(attributes["side"]), DesignatedBy: stringValue(attributes["designated_by"]),
+		Holds: stringValue(attributes["holds"]), Summary: stringValue(attributes["summary"]),
+		AlsoActsIn: traversalList(attributes["also_acts_in"]), Rights: stringList(attributes["rights"]), Cannot: stringList(attributes["cannot"]),
+		MayAlsoBe: traversalList(attributes["may_also_be"]), MustNotAlsoBe: traversalList(attributes["must_not_also_be"]),
+		Risks: decodeRisks(content.Blocks), Categories: stringList(attributes["categories"]),
+		Sources: stringList(attributes["sources"]), ToValidate: stringList(attributes["to_validate"]),
+	}
+}
+
+func decodeActorGroup(block *hcl.Block) ActorGroup {
+	content, _ := syntax.Content(block.Body, syntax.ActorGroupSchema())
+	attributes := content.Attributes
+	group := ActorGroup{
+		ID: block.Labels[0], Title: stringValue(attributes["title"]), TitlePresent: attributes["title"] != nil,
+		Description: stringValue(attributes["description"]), Side: stringValue(attributes["side"]),
+		Members: []GroupMember{}, Workflows: traversalList(attributes["workflows"]),
+		Can: stringList(attributes["can"]), Cannot: stringList(attributes["cannot"]), Risks: decodeRisks(content.Blocks),
+		Categories: stringList(attributes["categories"]), Sources: stringList(attributes["sources"]), ToValidate: stringList(attributes["to_validate"]),
+	}
+	for _, child := range content.Blocks {
+		if child.Type != "member" {
+			continue
+		}
+		member, _ := syntax.Content(child.Body, syntax.MemberSchema())
+		group.Members = append(group.Members, GroupMember{Actor: traversalValue(member.Attributes["actor"]), Count: countValue(member.Attributes["count"])})
+	}
+	return group
+}
+
+// decodeRisks returns the risk blocks among blocks, in source order.
+func decodeRisks(blocks hcl.Blocks) []Risk {
+	var risks []Risk
+	for _, child := range blocks {
+		if child.Type != "risk" {
+			continue
+		}
+		risk, _ := syntax.Content(child.Body, syntax.RiskSchema())
+		risks = append(risks, Risk{Description: stringValue(risk.Attributes["description"]), On: traversalValue(risk.Attributes["on"])})
+	}
+	return risks
+}
+
+// countValue returns a member count as text: the source text, the decimal
+// form of a whole number, or "1" when the source omits the count.
+func countValue(attribute *hcl.Attribute) string {
+	if attribute == nil {
+		return "1"
+	}
+	value, diagnostics := attribute.Expr.Value(nil)
+	if diagnostics.HasErrors() || value.IsNull() {
+		return "1"
+	}
+	if value.Type().Equals(cty.String) {
+		return value.AsString()
+	}
+	if value.Type().Equals(cty.Number) {
+		return value.AsBigFloat().Text('f', -1)
+	}
+	return "1"
 }
 
 func decodeOwner(block *hcl.Block) Owner {

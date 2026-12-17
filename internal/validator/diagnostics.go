@@ -25,6 +25,7 @@ const (
 	codeBoardRepeatsWorkflow      diagnosticCode = "EM016"
 	codeInvalidLifecycle          diagnosticCode = "EM017"
 	codeMissingIdentityField      diagnosticCode = "EM018"
+	codeInvalidActorRoles         diagnosticCode = "EM019"
 
 	codeInvalidReference    diagnosticCode = "EM101"
 	codeUnresolvedReference diagnosticCode = "EM102"

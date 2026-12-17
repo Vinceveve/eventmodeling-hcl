@@ -13,21 +13,69 @@ import (
 // order: the story sequence. OffBoard holds the off-board workflows in ID
 // order; they belong to no story position and the viewer lists them apart.
 type ViewModel struct {
-	Title      string             `json:"title"`
-	Version    string             `json:"version"`
-	Actors     map[string]Actor   `json:"actors"`
-	Contexts   map[string]Context `json:"contexts"`
-	ContextMap ContextMap         `json:"contextMap"`
-	Chapters   []Chapter          `json:"chapters"`
-	Hotspots   []Hotspot          `json:"hotspots"`
-	Slices     []Slice            `json:"slices"`
-	OffBoard   []Slice            `json:"offBoard"`
-	Edges      []Edge             `json:"edges"`
+	Title   string           `json:"title"`
+	Version string           `json:"version"`
+	Actors  map[string]Actor `json:"actors"`
+	// ActorGroups holds the actor groups in ID order.
+	ActorGroups []ActorGroup       `json:"actorGroups"`
+	Contexts    map[string]Context `json:"contexts"`
+	ContextMap  ContextMap         `json:"contextMap"`
+	Chapters    []Chapter          `json:"chapters"`
+	Hotspots    []Hotspot          `json:"hotspots"`
+	Slices      []Slice            `json:"slices"`
+	OffBoard    []Slice            `json:"offBoard"`
+	Edges       []Edge             `json:"edges"`
 }
 
+// Actor is an actor and its role data. Workflow and actor references are
+// IDs, without the kind prefix.
 type Actor struct {
-	Title        string `json:"title"`
-	AuthRequired bool   `json:"authRequired"`
+	Title         string   `json:"title"`
+	AuthRequired  bool     `json:"authRequired"`
+	Description   string   `json:"description,omitempty"`
+	Side          string   `json:"side,omitempty"`
+	DesignatedBy  string   `json:"designatedBy,omitempty"`
+	Holds         string   `json:"holds,omitempty"`
+	Summary       string   `json:"summary,omitempty"`
+	AlsoActsIn    []string `json:"alsoActsIn,omitempty"`
+	Rights        []string `json:"rights,omitempty"`
+	Cannot        []string `json:"cannot,omitempty"`
+	MayAlsoBe     []string `json:"mayAlsoBe,omitempty"`
+	MustNotAlsoBe []string `json:"mustNotAlsoBe,omitempty"`
+	Risks         []Risk   `json:"risks,omitempty"`
+	Categories    []string `json:"categories,omitempty"`
+	Sources       []string `json:"sources,omitempty"`
+	ToValidate    []string `json:"toValidate,omitempty"`
+}
+
+// Risk is one risk of an actor or an actor group. Workflow is the ID of the
+// workflow where it occurs, if any.
+type Risk struct {
+	Text     string `json:"text"`
+	Workflow string `json:"workflow,omitempty"`
+}
+
+// ActorGroup is actors that act together. Members name actor IDs.
+type ActorGroup struct {
+	ID          string        `json:"id"`
+	Title       string        `json:"title"`
+	Description string        `json:"description,omitempty"`
+	Side        string        `json:"side,omitempty"`
+	Members     []GroupMember `json:"members"`
+	Workflows   []string      `json:"workflows,omitempty"`
+	Can         []string      `json:"can,omitempty"`
+	Cannot      []string      `json:"cannot,omitempty"`
+	Risks       []Risk        `json:"risks,omitempty"`
+	Categories  []string      `json:"categories,omitempty"`
+	Sources     []string      `json:"sources,omitempty"`
+	ToValidate  []string      `json:"toValidate,omitempty"`
+}
+
+// GroupMember is one member of an actor group: an actor ID and its count as
+// text ("2", "N of M").
+type GroupMember struct {
+	Actor string `json:"actor"`
+	Count string `json:"count"`
 }
 
 type Context struct {

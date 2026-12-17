@@ -276,6 +276,25 @@ func TestExport_DisclosesCatalogDeclarationsWithoutASchemaHome(t *testing.T) {
 	}
 }
 
+func TestExport_DisclosesActorRoleDataAndGroups(t *testing.T) {
+	_, warnings, err := interchange.Export(&model.Model{
+		Actors:      []model.Actor{{ID: "signer", Title: "signer", Rights: []string{"Signs."}}, {ID: "admin", Title: "admin"}},
+		ActorGroups: []model.ActorGroup{{ID: "pair", Members: []model.GroupMember{{Actor: "actor.signer", Count: "2"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := strings.Join(warnings, "\n")
+	for _, want := range []string{"actor.signer role data has no interchange equivalent", "actor_group.pair has no interchange equivalent"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("warnings missing %q: %v", want, warnings)
+		}
+	}
+	if strings.Contains(joined, "actor.admin role data") {
+		t.Errorf("warnings = %v, want no role data warning for an actor without role data", warnings)
+	}
+}
+
 // A JSON round trip must keep the author order of to/from lists and the
 // identity of bounded contexts, including an external context that shares the
 // display name of an internal one.

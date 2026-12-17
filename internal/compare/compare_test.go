@@ -13,7 +13,7 @@ import (
 func TestModels_CoversEveryTopLevelCollectionOfTheModel(t *testing.T) {
 	// OffBoard is derived from Board and Workflows. Edges are part of the
 	// value of their workflow.
-	covered := []string{"Actors", "Owners", "Contexts", "Board", "OffBoard", "Workflows", "Chapters", "Hotspots", "Lifecycles", "EvidenceSources", "Evidence", "Decisions", "Edges"}
+	covered := []string{"Actors", "ActorGroups", "Owners", "Contexts", "Board", "OffBoard", "Workflows", "Chapters", "Hotspots", "Lifecycles", "EvidenceSources", "Evidence", "Decisions", "Edges"}
 	fields := reflect.TypeFor[model.Model]()
 	for index := range fields.NumField() {
 		if name := fields.Field(index).Name; !slices.Contains(covered, name) {
@@ -30,6 +30,27 @@ func TestModels_EdgeChangeMarksItsWorkflowOnly(t *testing.T) {
 	got := Models(base, head)
 
 	want := []Change{{Change: Changed, Kind: "workflow", ID: "b", Address: "workflow.b"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Models = %#v, want %#v", got, want)
+	}
+}
+
+func TestModels_ReportsActorGroupAndRoleChanges(t *testing.T) {
+	base := &model.Model{
+		Actors:      []model.Actor{{ID: "signer"}},
+		ActorGroups: []model.ActorGroup{{ID: "pair", Members: []model.GroupMember{{Actor: "actor.signer", Count: "2"}}}},
+	}
+	head := &model.Model{
+		Actors:      []model.Actor{{ID: "signer", Rights: []string{"Signs."}}},
+		ActorGroups: []model.ActorGroup{{ID: "pair", Members: []model.GroupMember{{Actor: "actor.signer", Count: "3"}}}},
+	}
+
+	got := Models(base, head)
+
+	want := []Change{
+		{Change: Changed, Kind: "actor", ID: "signer", Address: "actor.signer"},
+		{Change: Changed, Kind: "actor_group", ID: "pair", Address: "actor_group.pair"},
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Models = %#v, want %#v", got, want)
 	}

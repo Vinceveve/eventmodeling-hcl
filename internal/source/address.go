@@ -65,7 +65,7 @@ func (d *Document) AddressAt(rng hcl.Range) (Address, bool) {
 				return Address{Kind: child.Type, Scope: id, ID: child.Labels[0]}, true
 			}
 			return Address{Kind: block.Type, ID: id}, true
-		case "actor", "team", "system", "hotspot", "decision", "evidence_source":
+		case "actor", "actor_group", "team", "system", "hotspot", "decision", "evidence_source":
 			return Address{Kind: block.Type, ID: id}, true
 		case "lifecycle":
 			children, _, _ := syntax.PartialContent(block.Body, syntax.LifecycleSchema())

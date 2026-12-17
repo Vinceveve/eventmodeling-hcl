@@ -31,10 +31,6 @@ func (v *modelValidator) validateBoundedContext(block *hcl.Block) hcl.Diagnostic
 	return diagnostics
 }
 
-func (v *modelValidator) validateActor(block *hcl.Block) hcl.Diagnostics {
-	return validateSimpleBlock(block.Body, syntax.ActorSchema(), actorRule)
-}
-
 func (v *modelValidator) validateOwner(block *hcl.Block) hcl.Diagnostics {
 	schema := syntax.OwnerSchema(block.Type)
 	return validateSimpleBlock(block.Body, schema, ownerRule)

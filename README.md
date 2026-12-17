@@ -284,7 +284,7 @@ workflows by the board.
 The model contains all top-level blocks of all member files. A reference in
 one file can point to a block in any other member file. IDs are global across
 files, within the same ID space as in a one-file model. Each block kind has its
-own ID space: actors, teams, systems, bounded contexts, chapters, and hotspots
+own ID space: actors, actor groups, teams, systems, bounded contexts, chapters, and hotspots
 each have a separate space, and all workflow kinds share one space. The same ID
 twice in one space is error EM002, in one file or in two. The detail of that
 error gives the location of the first declaration as `file:line:column`.
@@ -701,6 +701,65 @@ state_change "open_booking" {
 
 [`examples/method-facts.em.hcl`](examples/method-facts.em.hcl) uses every
 method fact in one valid model.
+
+### Actors as roles
+
+An actor is a role, not a person. One person can hold several roles. An
+`actor` block can state the data of a roles book. Each attribute is optional,
+so a model without them keeps its meaning. This is an extension of this tool:
+the specification does not have it yet.
+
+- `side`, `designated_by`, `holds`, and `summary` are texts.
+- `rights`, `cannot`, `categories`, `sources`, and `to_validate` are lists
+  of texts. No entry can be empty.
+- `also_acts_in` lists the workflows where the actor acts without a screen.
+- `may_also_be` and `must_not_also_be` list the actors that the same person
+  may hold, or must not hold. An actor in both lists, an actor that names
+  itself, or an actor twice in one list is error EM019.
+- Each `risk` block has a `description` and an optional `on`, the workflow
+  where the risk occurs.
+
+A top-level `actor_group` states actors that act together, for example a pair
+or a quorum. It has the same `side`, `cannot`, `categories`, `sources`,
+`to_validate`, and `risk` as an actor, `can` in place of `rights`, and
+`workflows` in place of `also_acts_in`. Each `member` block names an `actor`
+and an optional `count`: a whole number of at least 1, or a text such as
+`"N of M"`. The count is 1 when you omit it. A group without a member, or with
+one actor in two member blocks, is error EM019. Unknown workflows and actors
+are error EM102.
+
+```hcl
+actor "link_signer" {
+  title            = "Link signer"
+  auth_required    = true
+  side             = "client"
+  summary          = "Signs the certificate request of the site link."
+  rights           = ["Approves the request on the device."]
+  cannot           = ["Open the link alone."]
+  must_not_also_be = [actor.custodian]
+
+  risk {
+    description = "Signs a fingerprint that it did not check."
+    on          = workflow.sign_request
+  }
+}
+
+actor_group "two_link_signers" {
+  title     = "The two link signers"
+  workflows = [workflow.sign_request]
+
+  member {
+    actor = actor.link_signer
+    count = 2
+  }
+}
+```
+
+The diagram data (`actors`, `actorGroups`) carries the role data, with IDs in
+place of references. The JSON interchange format has no place for it: export
+gives a warning for each actor with role data and for each actor group.
+[`testdata/valid/actor-roles.em.hcl`](testdata/valid/actor-roles.em.hcl) is a
+valid model with role data.
 
 Use native values for field examples:
 

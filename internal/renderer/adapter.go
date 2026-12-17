@@ -51,15 +51,19 @@ type adapter struct {
 func BuildViewModel(title string, source *model.Model) *ViewModel {
 	a := newAdapter(source)
 	view := &ViewModel{
-		Title:    title,
-		Version:  version.Spec,
-		Actors:   map[string]Actor{},
-		Contexts: map[string]Context{},
-		Slices:   []Slice{},
-		OffBoard: []Slice{},
+		Title:       title,
+		Version:     version.Spec,
+		Actors:      map[string]Actor{},
+		ActorGroups: []ActorGroup{},
+		Contexts:    map[string]Context{},
+		Slices:      []Slice{},
+		OffBoard:    []Slice{},
 	}
 	for _, actor := range source.Actors {
-		view.Actors[actor.ID] = Actor{Title: label(actor.Title, actor.ID, actor.TitlePresent), AuthRequired: actor.AuthRequired}
+		view.Actors[actor.ID] = adaptActor(actor)
+	}
+	for _, group := range source.ActorGroups {
+		view.ActorGroups = append(view.ActorGroups, adaptActorGroup(group))
 	}
 	for _, context := range source.Contexts {
 		view.Contexts[context.ID] = Context{Title: label(context.Title, context.ID, context.TitlePresent), External: context.External}
@@ -79,6 +83,54 @@ func BuildViewModel(title string, source *model.Model) *ViewModel {
 	view.ContextMap = a.buildContextMap()
 	view.Hotspots = a.adaptHotspots(source.Hotspots)
 	return view
+}
+
+// adaptActor returns the view of an actor and its role data.
+func adaptActor(actor model.Actor) Actor {
+	return Actor{
+		Title: label(actor.Title, actor.ID, actor.TitlePresent), AuthRequired: actor.AuthRequired,
+		Description: actor.Description, Side: actor.Side, DesignatedBy: actor.DesignatedBy, Holds: actor.Holds, Summary: actor.Summary,
+		AlsoActsIn: referenceIDs(actor.AlsoActsIn), Rights: actor.Rights, Cannot: actor.Cannot,
+		MayAlsoBe: referenceIDs(actor.MayAlsoBe), MustNotAlsoBe: referenceIDs(actor.MustNotAlsoBe),
+		Risks: adaptRisks(actor.Risks), Categories: actor.Categories, Sources: actor.Sources, ToValidate: actor.ToValidate,
+	}
+}
+
+// adaptActorGroup returns the view of an actor group.
+func adaptActorGroup(group model.ActorGroup) ActorGroup {
+	members := make([]GroupMember, 0, len(group.Members))
+	for _, member := range group.Members {
+		members = append(members, GroupMember{Actor: lastPart(member.Actor), Count: member.Count})
+	}
+	return ActorGroup{
+		ID: group.ID, Title: label(group.Title, group.ID, group.TitlePresent), Description: group.Description, Side: group.Side,
+		Members: members, Workflows: referenceIDs(group.Workflows), Can: group.Can, Cannot: group.Cannot,
+		Risks: adaptRisks(group.Risks), Categories: group.Categories, Sources: group.Sources, ToValidate: group.ToValidate,
+	}
+}
+
+func adaptRisks(risks []model.Risk) []Risk {
+	if len(risks) == 0 {
+		return nil
+	}
+	adapted := make([]Risk, 0, len(risks))
+	for _, risk := range risks {
+		adapted = append(adapted, Risk{Text: risk.Description, Workflow: lastPart(risk.On)})
+	}
+	return adapted
+}
+
+// referenceIDs returns the IDs of two-part references (workflow.<id>,
+// actor.<id>), in order.
+func referenceIDs(references []string) []string {
+	if len(references) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(references))
+	for _, reference := range references {
+		ids = append(ids, lastPart(reference))
+	}
+	return ids
 }
 
 // label is the display text of a construct: its title, or its raw ID when the

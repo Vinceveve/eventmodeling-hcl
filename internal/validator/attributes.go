@@ -20,6 +20,7 @@ const (
 	stringListValue
 	objectValue
 	objectListValue
+	countValue
 )
 
 type attributeRule struct {
@@ -143,10 +144,43 @@ func scenarioStepRule(name string) (attributeRule, bool) {
 
 func actorRule(name string) (attributeRule, bool) {
 	switch name {
-	case "title", "description":
+	case "title", "description", "side", "designated_by", "holds", "summary":
 		return attributeRule{kind: stringValue}, true
 	case "auth_required":
 		return attributeRule{kind: boolValue}, true
+	case "rights", "cannot", "categories", "sources", "to_validate":
+		return attributeRule{kind: stringListValue}, true
+	case "also_acts_in", "may_also_be", "must_not_also_be":
+		return attributeRule{reference: true}, true
+	}
+	return attributeRule{}, false
+}
+
+func actorGroupRule(name string) (attributeRule, bool) {
+	switch name {
+	case "title", "description", "side":
+		return attributeRule{kind: stringValue}, true
+	case "can", "cannot", "categories", "sources", "to_validate":
+		return attributeRule{kind: stringListValue}, true
+	case "workflows":
+		return attributeRule{reference: true}, true
+	}
+	return attributeRule{}, false
+}
+
+func riskRule(name string) (attributeRule, bool) {
+	if name == "on" {
+		return attributeRule{reference: true}, true
+	}
+	return stringRule(name, "description")
+}
+
+func memberRule(name string) (attributeRule, bool) {
+	switch name {
+	case "actor":
+		return attributeRule{reference: true}, true
+	case "count":
+		return attributeRule{kind: countValue}, true
 	}
 	return attributeRule{}, false
 }
@@ -418,9 +452,27 @@ func matchesKind(value cty.Value, kind valueKind) bool {
 		return !value.IsNull() && value.Type().IsObjectType()
 	case objectListValue:
 		return sequenceElementsMatch(value, func(item cty.Value) bool { return !item.IsNull() && item.Type().IsObjectType() })
+	case countValue:
+		return isCount(value)
 	default:
 		return false
 	}
+}
+
+// isCount reports whether value is a member count: a whole number of at least
+// 1, or a non-empty text such as "N of M" or "quorum".
+func isCount(value cty.Value) bool {
+	if value.IsNull() {
+		return false
+	}
+	if value.Type().Equals(cty.String) {
+		return strings.TrimSpace(value.AsString()) != ""
+	}
+	if !value.Type().Equals(cty.Number) {
+		return false
+	}
+	number, accuracy := value.AsBigFloat().Int(nil)
+	return accuracy == big.Exact && number.Sign() > 0
 }
 
 func sequenceElementsMatch(value cty.Value, match func(cty.Value) bool) bool {
@@ -453,6 +505,8 @@ func (kind valueKind) String() string {
 		return "an object"
 	case objectListValue:
 		return "a list of objects"
+	case countValue:
+		return "a whole number of at least 1 or a non-empty string"
 	default:
 		return "a valid value"
 	}
