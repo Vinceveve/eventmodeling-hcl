@@ -5,8 +5,8 @@
 
    A host page can set window.EMC_TIMELINE before this script runs:
      groups:   [{title, subtitle, chapters:[chapterId, ...]}]   chapters grouped under a heading
-     presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"|"scenarios", actor:"<actor id>", mine:true} or {name, page:"chapters"}]
-     (actor selects an actor; mine keeps only the chapters of that actor, the others shrink to a thin band)
+     presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"|"scenarios", actor:"<actor id>", mine:true, chapters:["<chapter id>"]} or {name, page:"chapters"}]
+     (actor selects an actor; mine keeps only the chapters of that actor, the others shrink to a thin band; chapters adds chapters to keep although the actor has no slice there)
      security: {tags:[...], tagPrefixes:[...], text:"regex"}      what marks a security stake
      intro:    "text"                                              the introduction of the actors page
    Without a config the page shows every chapter under one heading and marks a security
@@ -20,7 +20,7 @@
   const STATUSES = ["done", "in_progress", "planned"];
   let host, sc, sheet, tip, info, frame, built = false, LY = null;
   let D = null;   // derived data
-  const S = {st:2, l:"actor", f:"", actor:"", iso:false, mine:false, sel:null, selCh:null, preset:-1};
+  const S = {st:2, l:"actor", f:"", actor:"", iso:false, mine:false, keep:[], sel:null, selCh:null, preset:-1};
 
   const cfg = () => {
     const c = window.EMC_TIMELINE || {};
@@ -88,7 +88,7 @@
   const counts = ch => { const r = {done:0, in_progress:0, planned:0, other:0}; ch.slices.forEach(id => { const s = D.info[id].status; r[STATUSES.includes(s) ? s : "other"]++; }); return r; };
   const chQ = ch => ch.slices.reduce((a, id) => a + D.info[id].questions.length, 0);
   const chN = ch => ch.slices.filter(id => D.info[id].noScenario).length;
-  const concerned = ch => !(S.mine && S.actor) || ch.slices.some(id => D.info[id].actor === S.actor);
+  const concerned = ch => !(S.mine && S.actor) || S.keep.includes(ch.id) || ch.slices.some(id => D.info[id].actor === S.actor);
   const chS = ch => ch.slices.filter(id => secOn(D.info[id])).length;
   const hue = s => E.statusVar(s || "created");
   function pbar(ch){
@@ -204,15 +204,15 @@
     sc.scrollTo({left:Math.max(0, b.left + b.w / 2 + LY.rw - sc.clientWidth / 2), top:Math.max(0, b.top + b.h / 2 - (sc.clientHeight - HDR()) / 2), behavior:"smooth"});
   }
   function setActor(a, go){
-    S.actor = a; if(!a){ S.iso = false; S.mine = false; } if(a && S.l !== "actor") S.l = "actor";
+    S.actor = a; if(!a){ S.iso = false; S.mine = false; S.keep = []; } if(a && S.l !== "actor") S.l = "actor";
     chrome(); rebuild();
     if(go && a){ const first = D.chapters.flatMap(c => c.slices).find(id => D.info[id].actor === a); if(first) reveal(first); }
   }
   function applyPreset(i){
     const p = D.cfg.presets[i]; if(!p) return;
     if(p.page){ location.hash = "#" + p.page; return; }
-    S.preset = i; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; S.actor = ""; S.iso = false; S.mine = false; S.sel = null; S.selCh = null;
-    if(p.actor){ const a = ((M.actors || {})[p.actor] || {}).title || p.actor; if(D.actors.includes(a)){ S.actor = a; S.l = "actor"; S.mine = !!p.mine; } }
+    S.preset = i; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; S.actor = ""; S.iso = false; S.mine = false; S.keep = []; S.sel = null; S.selCh = null;
+    if(p.actor){ const a = ((M.actors || {})[p.actor] || {}).title || p.actor; if(D.actors.includes(a)){ S.actor = a; S.l = "actor"; S.mine = !!p.mine; S.keep = Array.isArray(p.chapters) ? p.chapters : []; } }
     chrome(); build(); sc.scrollLeft = 0; sc.scrollTop = 0; summary();
   }
   function select(id){ S.sel = id; S.selCh = null; sc.querySelectorAll(".tl-t").forEach(t => t.classList.toggle("sel", t.dataset.s === id)); summary(); persist(); }
@@ -220,12 +220,12 @@
   /* ---- state that survives a trip to the board (the page reloads when a chapter opens) ---- */
   const KEY = () => "emc-timeline:" + (M.title || "");
   function persist(){
-    try{ sessionStorage.setItem(KEY(), JSON.stringify({st:S.st, l:S.l, f:S.f, actor:S.actor, iso:S.iso, mine:S.mine, sel:S.sel, selCh:S.selCh, preset:S.preset, sl:sc ? sc.scrollLeft : 0, stp:sc ? sc.scrollTop : 0})); }catch(_){}
+    try{ sessionStorage.setItem(KEY(), JSON.stringify({st:S.st, l:S.l, f:S.f, actor:S.actor, iso:S.iso, mine:S.mine, keep:S.keep, sel:S.sel, selCh:S.selCh, preset:S.preset, sl:sc ? sc.scrollLeft : 0, stp:sc ? sc.scrollTop : 0})); }catch(_){}
   }
   function restoreState(){
     try{
       const j = JSON.parse(sessionStorage.getItem(KEY()) || "null"); if(!j) return null;
-      ["st", "l", "f", "actor", "iso", "mine", "preset"].forEach(k => { if(j[k] !== undefined) S[k] = j[k]; });
+      ["st", "l", "f", "actor", "iso", "mine", "keep", "preset"].forEach(k => { if(j[k] !== undefined) S[k] = j[k]; });
       S.st = Math.max(2, Math.min(3, S.st));
       S.sel = j.sel && D.info[j.sel] ? j.sel : null; S.selCh = j.selCh && D.byId.has(j.selCh) ? j.selCh : null;
       return j;
