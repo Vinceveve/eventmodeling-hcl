@@ -5,7 +5,8 @@
 
    A host page can set window.EMC_TIMELINE before this script runs:
      groups:   [{title, subtitle, chapters:[chapterId, ...]}]   chapters grouped under a heading
-     presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"} or {name, page:"chapters"}]
+     presets:  [{name, zoom:2|3, lanes:"actor"|"team"|"none", focus:""|"questions"|"security"|"scenarios", actor:"<actor id>", mine:true} or {name, page:"chapters"}]
+     (actor selects an actor; mine keeps only the chapters of that actor, the others shrink to a thin band)
      security: {tags:[...], tagPrefixes:[...], text:"regex"}      what marks a security stake
      intro:    "text"                                              the introduction of the actors page
    Without a config the page shows every chapter under one heading and marks a security
@@ -19,7 +20,7 @@
   const STATUSES = ["done", "in_progress", "planned"];
   let host, sc, sheet, tip, info, frame, built = false, LY = null;
   let D = null;   // derived data
-  const S = {st:2, l:"actor", f:"", actor:"", iso:false, sel:null, selCh:null, preset:-1};
+  const S = {st:2, l:"actor", f:"", actor:"", iso:false, mine:false, sel:null, selCh:null, preset:-1};
 
   const cfg = () => {
     const c = window.EMC_TIMELINE || {};
@@ -65,6 +66,7 @@
         external: events.length > 0 && events.every(e => e.external),
         cmd: command ? command.title : "", evt: events[0] ? events[0].title : (els.find(e => e.kind === "readmodel") || {}).title || "",
         status: s.status || "created", questions: questions[id] || [], security: [...new Set(refs)],
+        noScenario: s.type !== "state_view" && !(s.scenarios || []).length,
       };
     });
     const hdoc = new Map((M.chapters || []).map(ch => [ch.id, ch.description]));
@@ -82,9 +84,11 @@
       tot:{q:Object.values(info).reduce((a, i) => a + i.questions.length, 0), s:Object.values(info).filter(i => i.security.length).length}};
   }
   const secOn = i => i.security.length > 0;
-  const dimmed = i => (S.actor && !S.iso && i.actor !== S.actor) || (S.f === "questions" && !i.questions.length) || (S.f === "security" && !secOn(i));
+  const dimmed = i => (S.actor && !S.iso && i.actor !== S.actor) || (S.f === "questions" && !i.questions.length) || (S.f === "security" && !secOn(i)) || (S.f === "scenarios" && !i.noScenario);
   const counts = ch => { const r = {done:0, in_progress:0, planned:0, other:0}; ch.slices.forEach(id => { const s = D.info[id].status; r[STATUSES.includes(s) ? s : "other"]++; }); return r; };
   const chQ = ch => ch.slices.reduce((a, id) => a + D.info[id].questions.length, 0);
+  const chN = ch => ch.slices.filter(id => D.info[id].noScenario).length;
+  const concerned = ch => !(S.mine && S.actor) || ch.slices.some(id => D.info[id].actor === S.actor);
   const chS = ch => ch.slices.filter(id => secOn(D.info[id])).length;
   const hue = s => E.statusVar(s || "created");
   function pbar(ch){
@@ -93,8 +97,8 @@
       .map(([k, v]) => '<i style="width:' + v / t * 100 + '%;background:' + hue(k) + '"></i>').join("") + "</div>";
   }
   function badges(ch){
-    const q = chQ(ch), s = chS(ch);
-    return (q ? '<span class="tl-bd q" title="Open questions">? ' + q + "</span>" : "") + (s ? '<span class="tl-bd s" title="Slices with a security stake">' + SHIELD + s + "</span>" : "");
+    const q = chQ(ch), s = chS(ch), n = S.f === "scenarios" ? chN(ch) : 0;
+    return (n ? '<span class="tl-bd" title="Slices without a scenario">\u2205 ' + n + "</span>" : "") + (q ? '<span class="tl-bd q" title="Open questions">? ' + q + "</span>" : "") + (s ? '<span class="tl-bd s" title="Slices with a security stake">' + SHIELD + s + "</span>" : "");
   }
 
   /* ---- layout ---- */
@@ -111,7 +115,7 @@
       const gx = x;
       g.chapters.forEach(id => {
         const ch = D.byId.get(id); if(!ch) return;
-        const w = Math.max(ch.slices.length, S.st === 2 ? 4 : 3) * CW[S.st];
+        const w = concerned(ch) ? Math.max(ch.slices.length, S.st === 2 ? 4 : 3) * CW[S.st] : CW[S.st] * (S.st === 2 ? 1.4 : 0.8);
         pos[id] = {x, w, n:ch.slices.length}; x += w;
       });
       groups.push({...g, x:gx, w:x - gx}); x += gap;
@@ -132,6 +136,7 @@
     D.chapters.forEach(ch => {
       const p = LY.pos[ch.id]; if(!p) return;
       h += '<div class="tl-vl" style="left:' + p.x + 'px"></div>';
+      if(!concerned(ch)) return;
       ch.slices.forEach((id, i) => {
         const inf = D.info[id]; let r = 0;
         if(L.length){ r = L.indexOf(laneOf(inf)); if(r < 0) return; }
@@ -146,7 +151,7 @@
     const hdr = '<div class="tl-hdr" style="height:' + hh + "px;width:" + (rw + W) + 'px">' + (rw ? '<div class="tl-corner" style="height:' + (hh - 1) + "px;width:" + rw + 'px">' + (S.l === "team" ? "Team" : "Actor") + "</div>" : "") +
       LY.groups.map(g => '<div class="tl-p" style="left:' + (rw + g.x) + "px;width:" + g.w + 'px">' + E.esc(g.title) + "<span>" + E.esc(g.subtitle || "") + "</span></div>").join("") +
       D.chapters.map(ch => { const p = LY.pos[ch.id]; if(!p) return "";
-        return '<button class="tl-c' + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + "px;height:" + (hh - 23) + 'px"><div class="tl-cn">' +
+        return '<button class="tl-c' + (concerned(ch) ? "" : " off") + (p.w < 110 ? " nar" : "") + (p.w >= 260 ? " wide" : "") + '" data-ch="' + E.esc(ch.id) + '" style="left:' + (rw + p.x) + "px;width:" + p.w + "px;height:" + (hh - 23) + 'px"><div class="tl-cn">' +
           (ch.ui ? "" : "CH " + ch.n) + '</div><div class="tl-ct">' + E.esc(ch.title) + "</div>" + pbar(ch) + '<div class="tl-bds">' + badges(ch) + "</div>" + ('<div class="tl-ux">' + E.esc(ch.ux) + "</div>") + "</button>"; }).join("") + "</div>";
     const rail = rw ? '<div class="tl-rail" style="width:' + rw + "px;height:" + H + 'px">' + L.map((l, i) => '<button data-lane="' + E.esc(l) + '" aria-pressed="' + (S.l === "actor" && l === S.actor) + '" title="' + E.esc(l) + '" style="top:' + i * row + "px;height:" + row + "px;" + (row < 18 ? "font-size:10px" : "") + '">' + E.esc(l) + "</button>").join("") + "</div>" : "";
     sheet.style.width = (rw + W) + "px";
@@ -163,14 +168,13 @@
       items.map(([v, t]) => '<button data-v="' + v + '" aria-pressed="' + (String(cur) === String(v)) + '">' + t + "</button>").join("") + "</div></div>";
     host.querySelector(".tl-bar").innerHTML =
       (pr && pr.length ? seg("tl-presets", "Audience", pr.map((p, i) => [i, E.esc(p.name)]), S.preset) : "") +
-      '<div class="tl-grp"><span class="tl-lbl">Actor</span><select id="tl-actor" aria-label="Go to an actor"><option value="">All actors</option>' + D.actors.map(a => "<option" + (a === S.actor ? " selected" : "") + ">" + E.esc(a) + "</option>").join("") + '</select><button class="tl-tg" id="tl-iso" aria-pressed="' + S.iso + '"' + (S.actor ? "" : " disabled") + ">Only this actor</button></div>" +
+      '<div class="tl-grp"><span class="tl-lbl">Actor</span><select id="tl-actor" aria-label="Go to an actor"><option value="">All actors</option>' + D.actors.map(a => "<option" + (a === S.actor ? " selected" : "") + ">" + E.esc(a) + "</option>").join("") + '</select><button class="tl-tg" id="tl-iso" aria-pressed="' + S.iso + '"' + (S.actor ? "" : " disabled") + '>Only this actor</button><button class="tl-tg" id="tl-mine" aria-pressed="' + S.mine + '"' + (S.actor ? "" : " disabled") + ' title="Shrink the chapters where this actor has no slice">My chapters</button></div>' +
       seg("tl-lanes", "Lanes", [["actor", "Actor"], ["team", "Team"], ["none", "None"]], S.l) +
-      seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"]].concat(D.tot.s ? [["security", "Security"]] : []), S.f) +
+      seg("tl-focus", "Focus", [["", "All"], ["questions", "Questions"]].concat(D.tot.s ? [["security", "Security"]] : [], [["scenarios", "No scenario"]]), S.f) +
       seg("tl-zoom", "Zoom", [["out", "−"], [2, "Slices"], [3, "Detail"], ["in", "+"]], S.st);
-    const sw = (f, l, r) => '<span><i class="sw" style="background:' + f + ";border:1.5px solid " + l + ";" + (r || "") + '"></i>';
-    host.querySelector(".tl-legend").innerHTML = sw("linear-gradient(var(--command-fill) 50%,var(--event-fill) 50%)", "var(--command-line)") + "Command, then event</span>" +
-      sw("var(--proc-fill)", "var(--proc-line)", "border-radius:99px") + "Automation</span>" + sw("var(--read-fill)", "var(--read-line)") + "Read model</span>" +
-      sw("var(--external-event-fill)", "var(--external-event-line)") + "External system</span>" +
+    const sw = r => '<span><i class="sw" style="' + (r || "") + '"></i>';
+    host.querySelector(".tl-legend").innerHTML = sw() + "Command, then event</span>" + sw("border-radius:99px") + "Automation</span>" + sw("border-radius:1px") + "Read model</span>" +
+      sw("border-style:dashed") + "External event</span>" +
       ["done", "in_progress", "planned"].map(k => '<span class="status" style="--sc:' + hue(k) + '"><span class="sd"></span>' + E.esc(E.STATUS_LABEL[k] || k) + "</span>").join("") +
       '<span><b class="tl-mk" style="background:var(--hot-fill);border:1.5px solid var(--hot-line);color:var(--hot-ink)">?</b>Open question (' + D.tot.q + ')</span>' + (D.tot.s ? '<span><b class="tl-mk" style="background:var(--ink)">' + SHIELD.replace("<svg", '<svg style="width:8px;height:8px;fill:var(--panel)"') + "</b>Security stake (" + D.tot.s + ")</span>" : "");
   }
@@ -200,14 +204,15 @@
     sc.scrollTo({left:Math.max(0, b.left + b.w / 2 + LY.rw - sc.clientWidth / 2), top:Math.max(0, b.top + b.h / 2 - (sc.clientHeight - HDR()) / 2), behavior:"smooth"});
   }
   function setActor(a, go){
-    S.actor = a; if(!a) S.iso = false; if(a && S.l !== "actor") S.l = "actor";
+    S.actor = a; if(!a){ S.iso = false; S.mine = false; } if(a && S.l !== "actor") S.l = "actor";
     chrome(); rebuild();
     if(go && a){ const first = D.chapters.flatMap(c => c.slices).find(id => D.info[id].actor === a); if(first) reveal(first); }
   }
   function applyPreset(i){
     const p = D.cfg.presets[i]; if(!p) return;
     if(p.page){ location.hash = "#" + p.page; return; }
-    S.preset = i; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; S.actor = ""; S.iso = false; S.sel = null; S.selCh = null;
+    S.preset = i; S.st = p.zoom || 2; S.l = p.lanes || "actor"; S.f = p.focus || ""; S.actor = ""; S.iso = false; S.mine = false; S.sel = null; S.selCh = null;
+    if(p.actor){ const a = ((M.actors || {})[p.actor] || {}).title || p.actor; if(D.actors.includes(a)){ S.actor = a; S.l = "actor"; S.mine = !!p.mine; } }
     chrome(); build(); sc.scrollLeft = 0; sc.scrollTop = 0; summary();
   }
   function select(id){ S.sel = id; S.selCh = null; sc.querySelectorAll(".tl-t").forEach(t => t.classList.toggle("sel", t.dataset.s === id)); summary(); persist(); }
@@ -215,12 +220,12 @@
   /* ---- state that survives a trip to the board (the page reloads when a chapter opens) ---- */
   const KEY = () => "emc-timeline:" + (M.title || "");
   function persist(){
-    try{ sessionStorage.setItem(KEY(), JSON.stringify({st:S.st, l:S.l, f:S.f, actor:S.actor, iso:S.iso, sel:S.sel, selCh:S.selCh, preset:S.preset, sl:sc ? sc.scrollLeft : 0, stp:sc ? sc.scrollTop : 0})); }catch(_){}
+    try{ sessionStorage.setItem(KEY(), JSON.stringify({st:S.st, l:S.l, f:S.f, actor:S.actor, iso:S.iso, mine:S.mine, sel:S.sel, selCh:S.selCh, preset:S.preset, sl:sc ? sc.scrollLeft : 0, stp:sc ? sc.scrollTop : 0})); }catch(_){}
   }
   function restoreState(){
     try{
       const j = JSON.parse(sessionStorage.getItem(KEY()) || "null"); if(!j) return null;
-      ["st", "l", "f", "actor", "iso", "preset"].forEach(k => { if(j[k] !== undefined) S[k] = j[k]; });
+      ["st", "l", "f", "actor", "iso", "mine", "preset"].forEach(k => { if(j[k] !== undefined) S[k] = j[k]; });
       S.st = Math.max(2, Math.min(3, S.st));
       S.sel = j.sel && D.info[j.sel] ? j.sel : null; S.selCh = j.selCh && D.byId.has(j.selCh) ? j.selCh : null;
       return j;
@@ -285,6 +290,7 @@
       if(b.dataset.chboard){ openChapterBoard(b.dataset.chboard); return; }
       if(b.dataset.zoomto){ if(S.st < 3){ S.st = 3; chrome(); build(); } scrollToChapter(b.dataset.zoomto, true); return; }
       if(b.id === "tl-iso"){ S.iso = !S.iso; chrome(); build(); return; }
+      if(b.id === "tl-mine"){ S.mine = !S.mine; chrome(); rebuild(); return; }
       const g = b.closest(".tl-seg"); if(!g || b.dataset.v === undefined) return;
       const v = b.dataset.v;
       if(g.id === "tl-presets") applyPreset(+v);

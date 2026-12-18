@@ -39,6 +39,9 @@ func TestRenderHTML_HasTimelinePage(t *testing.T) {
 		{name: "the timeline hands the slice to the board", expected: `"emc-focus"`},
 		{name: "the way back is labelled", expected: "← Timeline"},
 		{name: "state kept across the reload of a chapter", expected: `"emc-timeline:"`},
+		{name: "keep only the chapters of an actor", expected: `id="tl-mine"`},
+		{name: "focus on slices without scenario", expected: `["scenarios", "No scenario"]`},
+		{name: "scenario fact per slice", expected: "noScenario:"},
 		{name: "two zoom stops", expected: `["out", "−"], [2, "Slices"], [3, "Detail"]`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
